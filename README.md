@@ -185,6 +185,10 @@ but photos are compared less accurately and categories are not suggested.
 
 Requirements: **Python 3.10 – 3.13**, ~2 GB free disk space for the AI models, internet the first time.
 
+**Windows quick start:** double-click **`setup_windows.bat`** (creates the virtual environment, installs everything,
+creates the database and downloads the models), then **`run_windows.bat`** to start FindIT. The manual steps are
+below.
+
 ```bash
 git clone <your-repo-url> findit
 cd findit
@@ -217,7 +221,8 @@ Copy the example file and edit it:
 copy .env.example .env
 ```
 
-(`cp .env.example .env` on macOS/Linux.) Then set at least `SECRET_KEY`. Generate one with:
+(`cp .env.example .env` on macOS/Linux.) If you don't set `SECRET_KEY`, FindIT generates a random one on first start and keeps it in `instance/secret_key`
+(not committed to git). To set your own instead, generate one with:
 
 ```bash
 python -c "import secrets; print(secrets.token_hex(32))"
@@ -225,7 +230,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `SECRET_KEY` | dev value | signs sessions and CSRF tokens. **Change it.** |
+| `SECRET_KEY` | auto-generated in `instance/secret_key` | signs sessions and CSRF tokens |
 | `DATABASE_URL` | `sqlite:///findit.db` | stored in `instance/` |
 | `ALLOWED_EMAIL_DOMAIN` | empty | e.g. `college.edu` to restrict registration |
 | `FINDIT_TEXT_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | text model |
@@ -291,7 +296,24 @@ See the engine's scores and explanations for the sample reports in `sample_data/
 python scripts/demo_matching.py
 ```
 
-Add `--fallback` to compare with the non-pretrained backends. `tests/test_model_paths.py::test_real_models_if_available`
+Add `--fallback` to compare with the non-pretrained backends.
+
+**Rehearse with your own photos:** put photos in a folder named like `bottle_1.jpg`, `bottle_2.jpg`,
+`earbuds_1.jpg` (same prefix = same object) and run `python scripts/photo_similarity.py <folder>`. It shows CLIP's
+category guess and colour for each photo, and whether same-object pairs score higher than different-object pairs.
+
+### Measured with the pretrained models
+
+| Pair (demo data) | Score |
+|------------------|------:|
+| Wireless earbuds ↔ Bluetooth earphones | 95 % high |
+| Steel water bottle ↔ Water bottle | 99.7 % high |
+| Scientific calculator ↔ Calculator (no photo on one side) | 98 % high |
+| Best *wrong* pair (bottle ↔ earphones) | 46 % low |
+| Student ID card ↔ anything | ≤ 35 %, stays active with an alert |
+
+Text, *"Black wireless earbuds inside a small charging case"* vs *"Black Bluetooth earphones with a storage box"*:
+raw cosine 0.68 (water bottle 0.24, calculator −0.01). `tests/test_model_paths.py::test_real_models_if_available`
 runs the real Sentence-Transformer when it is downloaded (it is skipped otherwise).
 
 | Test file | Covers |
@@ -301,6 +323,9 @@ runs the real Sentence-Transformer when it is downloaded (it is skipped otherwis
 | `test_matching_engine.py` | text similarity, image similarity, missing images, different descriptions, each component, weights/thresholds, duplicate scoring, model-load fallback |
 | `test_workflows.py` | automatic matching, notifications, duplicate-match prevention, claim → recovery, rejection, sightings, duplicate flagging, admin tools |
 | `test_model_paths.py` | CLIP zero-shot category suggestion (fake model), zero-effort found report, demo seeding, real model (if available) |
+
+**Preparing for the viva:** [`docs/VIVA_GUIDE.md`](docs/VIVA_GUIDE.md) explains the algorithm with a fully worked
+example, the code path of a submission, likely questions with answers, and a five-minute demo script.
 
 ## 13. Known limitations
 
@@ -312,6 +337,10 @@ runs the real Sentence-Transformer when it is downloaded (it is skipped otherwis
 - Matching runs synchronously when a report is submitted: fine for thousands of reports, not for very large scale.
 - No e-mail/SMS notifications (in-app only) and no database migrations (reset the DB after changing models).
 - The first photo analysis after starting the server is slow while the model loads (5–30 s).
+- CLIP is unsure about some objects (e.g. small earbud cases, plain ID cards). Below 40 % confidence it shows its
+  guesses instead of filling in the category.
+- Hugging Face limits anonymous downloads per IP address; on a shared college network, `flask download-models` may
+  be throttled (setting an `HF_TOKEN` from a free Hugging Face account avoids this).
 
 ## 14. Future enhancements
 

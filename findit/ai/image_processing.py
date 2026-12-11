@@ -34,10 +34,15 @@ log = logging.getLogger(__name__)
 
 DEFAULT_IMAGE_MODEL = "clip-ViT-B-32"
 
+# Below this confidence a category is only offered as a guess, never auto-filled.
+MIN_CATEGORY_CONFIDENCE = 0.40
+
 # Same idea as text: raw cosine values are rescaled to 0..1 (heuristic).
 # Two unrelated photos still get ~0.5 with CLIP; near-identical objects ~0.9+.
+# Measured with the real model: two photos of the same object ~0.95, different
+# objects of a similar style ~0.75-0.80, unrelated natural photos ~0.5.
 RESCALE = {
-    "clip": (0.55, 0.92),
+    "clip": (0.65, 0.95),
     "handcrafted": (0.50, 0.90),
 }
 
@@ -85,9 +90,10 @@ NAMED_COLOURS = [
 
 def open_image(path_or_file):
     """Open an image, apply EXIF rotation and convert to RGB."""
-    img = Image.open(path_or_file)
-    img = ImageOps.exif_transpose(img)
-    return img.convert("RGB")
+    # "with" closes the file immediately (important on Windows, where an
+    # open file cannot be deleted).
+    with Image.open(path_or_file) as img:
+        return ImageOps.exif_transpose(img).convert("RGB")
 
 
 def is_valid_image(file_storage):

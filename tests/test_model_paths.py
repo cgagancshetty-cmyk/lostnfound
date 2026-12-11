@@ -91,3 +91,36 @@ def test_real_models_if_available():
                                      ["Black Bluetooth earphones with a storage box.",
                                       "Blue steel water bottle with dents."])
     assert backend == "semantic" and sims[0] > sims[1] + 0.2
+
+
+class UnsureClip(FakeClip):
+    """Spreads the probability over several prompts -> low confidence."""
+    def encode(self, items, **kwargs):
+        if isinstance(items[0], str):
+            return super().encode(items)
+        v = np.ones(self.dim, dtype=np.float32)
+        return (v / np.linalg.norm(v)).reshape(1, -1)
+
+
+def test_low_confidence_category_is_not_auto_filled(client, fake_clip):
+    fake_clip._model = UnsureClip()
+    make_user("finder@college.edu")
+    login(client, "finder@college.edu")
+    body = client.post("/api/analyze-image", data={"photo": photo_file("bottle")},
+                       content_type="multipart/form-data").get_json()
+    assert body["category"] is None and body["uncertain"] is True
+    assert len(body["alternatives"]) == 3
+    client.post("/found/new", data=found_form(category="", item_name="", colour="", description="",
+                                              photo=photo_file("bottle")), content_type="multipart/form-data")
+    assert FoundItem.query.one().category == "other"          # an unsure guess is never saved as fact
+
+
+def test_secret_key_generated_and_reused(tmp_path, monkeypatch):
+    import config
+    monkeypatch.setattr(config, "INSTANCE_DIR", tmp_path)
+    monkeypatch.delenv("SECRET_KEY", raising=False)
+    first = config._secret_key()
+    assert len(first) == 64 and (tmp_path / "secret_key").read_text() == first
+    assert config._secret_key() == first                      # same key after a restart
+    monkeypatch.setenv("SECRET_KEY", "from-env")
+    assert config._secret_key() == "from-env"

@@ -17,3 +17,4 @@ model_cache/
 .claude-flow/mods/
 .claude/settings.local.json
 .claude/settings.json.bak-*
+instance/secret_key

@@ -50,10 +50,17 @@ def analyse_photo(path):
         return result
     if suggestions:
         cat, conf, prompt = suggestions[0]
-        result.update(category=cat, category_label=CATEGORY_LABELS.get(cat), confidence=round(conf, 2),
-                      matched_prompt=prompt)
+        if conf >= image_processing.MIN_CATEGORY_CONFIDENCE:
+            # Confident enough to pre-fill the form (the user can still change it).
+            result.update(category=cat, category_label=CATEGORY_LABELS.get(cat), confidence=round(conf, 2),
+                          matched_prompt=prompt)
+            others = suggestions[1:]
+        else:
+            # Not sure: show the guesses but let the user choose.
+            result["uncertain"] = True
+            others = suggestions
         result["alternatives"] = [{"category": c, "label": CATEGORY_LABELS.get(c), "confidence": round(p, 2)}
-                                  for c, p, _ in suggestions[1:]]
+                                  for c, p, _ in others]
     result["description"] = generate_description(result["category"], result["colour"],
                                                  result.get("matched_prompt"))
     return result
