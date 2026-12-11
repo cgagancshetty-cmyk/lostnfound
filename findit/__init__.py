@@ -58,10 +58,11 @@ def create_app(config_class=Config):
 def _configure_ai(app):
     """Create the shared AI encoders using the app configuration. Models are
     loaded lazily on first use, so the web server starts instantly."""
-    from .ai import image_processing, text_processing
+    from .ai import image_processing, ocr, text_processing
     enabled = not app.config["DISABLE_MODELS"]
     text_processing.set_text_encoder(text_processing.TextEncoder(app.config["TEXT_MODEL_NAME"], enabled=enabled))
     image_processing.set_image_encoder(image_processing.ImageEncoder(app.config["IMAGE_MODEL_NAME"], enabled=enabled))
+    ocr.set_text_reader(ocr.TextReader(app.config["OCR_ENGINE"], enabled=enabled))
 
 
 def _register_template_helpers(app):

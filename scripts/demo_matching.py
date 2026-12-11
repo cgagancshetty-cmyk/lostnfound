@@ -35,7 +35,8 @@ def to_features(entry, kind, now, image_encoder):
                         colour=entry.get("colour"), location=LOCATIONS.get(entry["location"]),
                         event_time=now - timedelta(hours=entry["hours_ago"]),
                         image_embedding=image_vec, image_embedding_model=image_encoder.model_id if image_vec is not None else None,
-                        title=entry["title"])
+                        title=entry["title"],
+                        ocr_text=entry.get("ocr_text", ""), private_text=entry.get("owner", ""))
 
 
 def main():

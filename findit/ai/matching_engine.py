@@ -13,6 +13,8 @@ Components (each scored 0..1):
     category  same category = 1, related category = 0.5
     location  distance between the two campus locations
     time      how soon after the loss the item was found
+    ocr       "text on item": words read from the found photo (OCR) that
+              match the owner's details, e.g. the name on an ID card
 
 If a component cannot be computed (e.g. one report has no photo) it is left
 out and the remaining weights are re-normalised, so missing data neither
@@ -31,17 +33,20 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
-from . import image_processing, text_processing
+from . import image_processing, ocr, text_processing
 
+# The six main weights add up to 100 %. "ocr" is extra: it only exists when
+# text was read from the found item's photo, and the weights are always
+# re-normalised over the components that are available.
 DEFAULT_WEIGHTS = {
     "text": 0.35, "image": 0.30, "colour": 0.10,
-    "category": 0.10, "location": 0.10, "time": 0.05,
+    "category": 0.10, "location": 0.10, "time": 0.05, "ocr": 0.35,
 }
 COMPONENTS = list(DEFAULT_WEIGHTS)
 
 COMPONENT_LABELS = {
     "text": "Description", "image": "Photo", "colour": "Colour",
-    "category": "Category", "location": "Location", "time": "Time",
+    "category": "Category", "location": "Location", "time": "Time", "ocr": "Text on item",
 }
 
 # Colours that people often use interchangeably.
@@ -90,6 +95,8 @@ class ItemFeatures:
     image_embedding: Optional[np.ndarray] = None
     image_embedding_model: Optional[str] = None
     title: str = ""
+    ocr_text: str = ""          # text read from this report's photo (private)
+    private_text: str = ""      # lost reports: owner's name, student ID, private details (never displayed)
 
 
 @dataclass
@@ -193,6 +200,20 @@ def symmetric_time_similarity(t1, t2, window_days):
     return 1.0 if days <= 1 else round(max(0.0, 1.0 - (days - 1) / max(1.0, window_days)), 4)
 
 
+def text_on_item_score(lost: ItemFeatures, found: ItemFeatures):
+    """Words read from the found photo vs everything known about the owner."""
+    if not found.ocr_text:
+        return None
+    is_id_card = "id_card" in (lost.category, found.category)
+    if is_id_card:
+        # An ID card identifies a person: compare only with the owner's name,
+        # student ID and private details (not "CSE 2nd year" in a description).
+        owner_side = lost.private_text or ""
+    else:
+        owner_side = " ".join((lost.text or "", lost.ocr_text or "", lost.private_text or ""))
+    return ocr.text_on_item_similarity(found.ocr_text, owner_side, is_id_card)
+
+
 # ---------------------------------------------------------------------------
 # The engine
 # ---------------------------------------------------------------------------
@@ -258,6 +279,7 @@ class MatchingEngine:
             "location": location_similarity(lost.location, found.location, self.config.location_max_distance_m),
             "time": time_similarity(lost.event_time, found.event_time,
                                     self.config.time_window_days, self.config.time_grace_hours),
+            "ocr": text_on_item_score(lost, found),
         }
         score, used = self.combine(components)
         return MatchResult(
@@ -365,6 +387,16 @@ def explain(components, lost: ItemFeatures, found: ItemFeatures):
         else:
             add("location", f"Reported locations are far apart ({lost.location.name} and "
                             f"{found.location.name}).", False)
+
+    o = components.get("ocr")
+    if o is not None:
+        # Never mention the words themselves: they may be a name or roll number.
+        if o >= 0.66:
+            add("ocr", "Text written on the found item matches the owner's details.", True)
+        elif o > 0:
+            add("ocr", "Only part of the text on the found item matches the owner's details.", None)
+        else:
+            add("ocr", "Text on the found item does not match the owner's details.", False)
 
     tm = components.get("time")
     if tm is not None and lost.event_time and found.event_time:

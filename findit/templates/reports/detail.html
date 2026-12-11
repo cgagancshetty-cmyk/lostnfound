@@ -25,6 +25,7 @@
         <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }}{% if item.location_detail %}<br><span class="text-muted">{{ item.location_detail }}</span>{% endif %}</dd>
         <dt class="col-5">{{ 'Lost' if kind == 'lost' else 'Found' }} at</dt><dd class="col-7">{{ item.event_time|dt }}</dd>
         {% if kind == 'lost' and item.identifying_marks %}<dt class="col-5">Private details</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.identifying_marks }}</dd>{% endif %}
+        {% if item.ocr_text %}<dt class="col-5">Text on photo</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.ocr_text }}<div class="text-muted">Read by AI. Private: only you and admins see it.</div></dd>{% endif %}
         {% if kind == 'found' %}
           {% if item.handover_point %}<dt class="col-5">Item kept at</dt><dd class="col-7">{{ item.handover_point }}</dd>{% endif %}
           <dt class="col-5">Verified</dt><dd class="col-7">{{ 'Yes, by admin' if item.is_verified else 'Not yet' }}</dd>

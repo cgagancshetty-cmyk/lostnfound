@@ -18,6 +18,7 @@
         <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }} {{ item.location_detail or '' }}</dd>
         <dt class="col-5">Date</dt><dd class="col-7">{{ item.event_time|dt }}</dd>
         {% if kind == 'lost' %}<dt class="col-5">Private details</dt><dd class="col-7">{{ item.identifying_marks or '—' }}</dd>{% endif %}
+        {% if item.ocr_text %}<dt class="col-5">Text on photo</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.ocr_text }}</dd>{% endif %}
         {% if kind == 'found' %}
           <dt class="col-5">AI suggestion</dt><dd class="col-7">{{ CATEGORY_LABELS.get(item.ai_suggested_category, '—') }}{% if item.ai_confidence %} ({{ (item.ai_confidence*100)|round|int }}%){% endif %}</dd>
           <dt class="col-5">Kept at</dt><dd class="col-7">{{ item.handover_point or '—' }}</dd>

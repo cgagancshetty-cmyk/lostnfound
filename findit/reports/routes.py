@@ -6,7 +6,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from ..ai import image_processing
+from ..ai import image_processing, ocr
 from ..decorators import student_required
 from ..extensions import db
 from ..forms import FoundItemForm, LostItemForm
@@ -61,9 +61,24 @@ def analyse_photo(path):
             others = suggestions
         result["alternatives"] = [{"category": c, "label": CATEGORY_LABELS.get(c), "confidence": round(p, 2)}
                                   for c, p, _ in others]
+    _add_text_reading(result, path)
     result["description"] = generate_description(result["category"], result["colour"],
                                                  result.get("matched_prompt"))
     return result
+
+
+def _add_text_reading(result, path):
+    """Read the text on the photo. It is returned only to the person uploading
+    the photo and used privately for matching (never in the description)."""
+    reader = ocr.get_text_reader()
+    result["ocr_available"] = reader.available
+    result["ocr_text"] = reader.read(path) if reader.available else None
+    if result["ocr_text"] and not result["category"] and ocr.looks_like_id_card(result["ocr_text"]):
+        # CLIP was unsure, but the printed words look like an ID card.
+        result.update(category="id_card", category_label=CATEGORY_LABELS["id_card"], confidence=None,
+                      category_source="text", uncertain=False)
+        result.pop("matched_prompt", None)
+        result["alternatives"] = [a for a in result["alternatives"] if a["category"] != "id_card"]
 
 
 def generate_description(category, colour, matched_prompt=None, location_name=None):
@@ -205,6 +220,7 @@ def report_found():
             found_at=form.found_at.data, handover_point=(form.handover_point.data or "").strip() or None,
             image_filename=filename, ai_suggested_category=analysis.get("category"),
             ai_confidence=analysis.get("confidence"), ai_description=auto_description if filename else None,
+            ocr_text=analysis.get("ocr_text"),
             source_alert_id=alert.id if alert else None,
         )
         db.session.add(found)
@@ -332,6 +348,7 @@ def delete_photo(kind, item_id):
         delete_image(item.image_filename)
         item.image_filename = None
         item.set_image_embedding(None, None)
+        item.ocr_text = None    # the text read from the photo goes with it
         db.session.commit()
         flash("Photo removed.", "info")
     return redirect(url_for(f"reports.{kind}_detail", item_id=item.id))

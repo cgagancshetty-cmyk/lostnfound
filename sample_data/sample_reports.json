@@ -1,15 +1,134 @@
 {
-  "_comment": "Sample reports for scripts/demo_matching.py. Locations are names from findit/seed.py. Times are hours relative to 'now'. Photos are drawn by findit/demo_data.py (kind, variant, seed).",
+  "_comment": "Sample reports for scripts/demo_matching.py. Locations are names from findit/seed.py. Times are hours relative to 'now'. Photos are drawn by findit/demo_data.py (kind, variant, seed). 'owner' is the owner's name + student ID (private, from their account) and 'ocr_text' is the text EasyOCR would read from the photo; together they drive the 'Text on item' component.",
   "lost": [
-    {"id": 1, "title": "Wireless earbuds", "text": "Black JBL wireless earbuds inside a small charging case with a green light", "category": "earphones", "colour": "black", "location": "Canteen", "hours_ago": 51, "photo": ["earbuds", 0, 11]},
-    {"id": 2, "title": "Steel water bottle", "text": "Blue steel water bottle with a black cap and a grey band", "category": "water_bottle", "colour": "blue", "location": "Central Library", "hours_ago": 29, "photo": ["bottle", 0, 21]},
-    {"id": 3, "title": "Scientific calculator", "text": "Casio fx-991EX scientific calculator, grey body with hard cover", "category": "calculator", "colour": "grey", "location": "CSE Department", "hours_ago": 72, "photo": null},
-    {"id": 4, "title": "Student ID card", "text": "College ID card with a blue lanyard", "category": "id_card", "colour": "white", "location": "Seminar Hall", "hours_ago": 20, "photo": null}
+    {
+      "id": 1,
+      "title": "Wireless earbuds",
+      "text": "Black JBL wireless earbuds inside a small charging case with a green light",
+      "category": "earphones",
+      "colour": "black",
+      "location": "Canteen",
+      "hours_ago": 51,
+      "photo": [
+        "earbuds",
+        0,
+        11
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Steel water bottle",
+      "text": "Blue steel water bottle with a black cap and a grey band",
+      "category": "water_bottle",
+      "colour": "blue",
+      "location": "Central Library",
+      "hours_ago": 29,
+      "photo": [
+        "bottle",
+        0,
+        21
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Scientific calculator",
+      "text": "Casio fx-991EX scientific calculator, grey body with hard cover",
+      "category": "calculator",
+      "colour": "grey",
+      "location": "CSE Department",
+      "hours_ago": 72,
+      "photo": null
+    },
+    {
+      "id": 4,
+      "title": "Student ID card",
+      "text": "College ID card with a blue lanyard",
+      "category": "id_card",
+      "colour": "white",
+      "location": "Seminar Hall",
+      "hours_ago": 20,
+      "photo": null,
+      "owner": "Priya Nair 23CS112"
+    }
   ],
   "found": [
-    {"id": 101, "title": "Bluetooth earphones", "text": "Black Bluetooth earphones with a storage box", "category": "earphones", "colour": "black", "location": "Juice Corner", "hours_ago": 44, "photo": ["earbuds", 1, 12]},
-    {"id": 102, "title": "Water bottle", "text": "Blue metal bottle left on a reading desk", "category": "water_bottle", "colour": "blue", "location": "Central Library", "hours_ago": 22, "photo": ["bottle", 2, 22]},
-    {"id": 103, "title": "Calculator", "text": "Casio scientific calculator found under a bench", "category": "calculator", "colour": "grey", "location": "ECE Department", "hours_ago": 52, "photo": ["calculator", 1, 31]},
-    {"id": 104, "title": "Black umbrella", "text": "Folding black umbrella left at the bus stop", "category": "umbrella", "colour": "black", "location": "Bus Stop", "hours_ago": 6, "photo": ["umbrella", 0, 41]}
+    {
+      "id": 101,
+      "title": "Bluetooth earphones",
+      "text": "Black Bluetooth earphones with a storage box",
+      "category": "earphones",
+      "colour": "black",
+      "location": "Juice Corner",
+      "hours_ago": 44,
+      "photo": [
+        "earbuds",
+        1,
+        12
+      ]
+    },
+    {
+      "id": 102,
+      "title": "Water bottle",
+      "text": "Blue metal bottle left on a reading desk",
+      "category": "water_bottle",
+      "colour": "blue",
+      "location": "Central Library",
+      "hours_ago": 22,
+      "photo": [
+        "bottle",
+        2,
+        22
+      ]
+    },
+    {
+      "id": 103,
+      "title": "Calculator",
+      "text": "Casio scientific calculator found under a bench",
+      "category": "calculator",
+      "colour": "grey",
+      "location": "ECE Department",
+      "hours_ago": 52,
+      "photo": [
+        "calculator",
+        1,
+        31
+      ]
+    },
+    {
+      "id": 104,
+      "title": "Black umbrella",
+      "text": "Folding black umbrella left at the bus stop",
+      "category": "umbrella",
+      "colour": "black",
+      "location": "Bus Stop",
+      "hours_ago": 6,
+      "photo": [
+        "umbrella",
+        0,
+        41
+      ]
+    },
+    {
+      "id": 105,
+      "title": "ID card",
+      "text": "ID card with a blue lanyard found on a chair",
+      "category": "id_card",
+      "colour": "white",
+      "location": "Seminar Hall",
+      "hours_ago": 18,
+      "photo": null,
+      "ocr_text": "ABC INSTITUTE OF TECHNOLOGY STUDENT IDENTITY CARD Name: PRIYA NAIR Roll No: 23C5112 Dept: CSE"
+    },
+    {
+      "id": 106,
+      "title": "ID card",
+      "text": "ID card with a blue lanyard found on a chair",
+      "category": "id_card",
+      "colour": "white",
+      "location": "Seminar Hall",
+      "hours_ago": 18,
+      "photo": null,
+      "ocr_text": "ABC INSTITUTE OF TECHNOLOGY STUDENT IDENTITY CARD Name: ANANYA IYER Roll No: 23CS118 Dept: CSE"
+    }
   ]
 }

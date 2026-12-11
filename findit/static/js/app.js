@@ -62,7 +62,9 @@
 
         let html = '<div class="fw-semibold mb-1"><i class="bi bi-stars me-1"></i>AI suggestions (you can change anything)</div><ul class="mb-1 small">';
         if (body.category) {
-          html += `<li>Category: <strong>${escapeHtml(body.category_label)}</strong> (confidence ${Math.round(body.confidence * 100)}%)`;
+          html += `<li>Category: <strong>${escapeHtml(body.category_label)}</strong> ` +
+            (body.category_source === "text" ? "(the text on the photo looks like an ID card)"
+                                             : `(confidence ${Math.round(body.confidence * 100)}%)`);
           if (body.alternatives.length) html += " — or: " + body.alternatives.map((a) => escapeHtml(a.label)).join(", ");
           html += "</li>";
         } else if (body.uncertain) {
@@ -74,6 +76,11 @@
         }
         if (body.colour) html += `<li>Main colour: <strong>${escapeHtml(body.colour)}</strong></li>`;
         if (body.description) html += `<li>Description: “${escapeHtml(body.description)}”</li>`;
+        if (body.ocr_text) {
+          html += `<li>Text read from the photo: <strong>${escapeHtml(body.ocr_text)}</strong><br>` +
+            '<span class="text-muted"><i class="bi bi-lock me-1"></i>Used only to find the owner; this text is not ' +
+            "shown to other students. Possible owners do see your photo.</span></li>";
+        }
         html += `</ul><div class="text-muted small">Model: ${escapeHtml(body.model)}</div>`;
         box.innerHTML = html;
       })

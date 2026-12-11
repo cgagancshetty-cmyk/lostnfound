@@ -15,6 +15,9 @@ Pillow>=10.0
 # sentence-transformers pulls in PyTorch (CPU build on Windows by default).
 # It provides both the text model (all-MiniLM-L6-v2) and the image model (CLIP ViT-B/32).
 sentence-transformers>=2.7
+# Reads text on photos (names on ID cards, brands). Runs on the same PyTorch.
+# Optional: without it FindIT works, just without the "Text on item" component.
+easyocr>=1.7
 
 # --- Testing ---
 pytest>=7.4

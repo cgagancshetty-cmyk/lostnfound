@@ -288,7 +288,7 @@ def test_admin_users_locations_settings(client):
     client.post(f"/admin/locations/{new.id}/toggle")
     assert not CampusLocation.query.get(new.id).is_active
 
-    settings = {"w_text": 50, "w_image": 20, "w_colour": 10, "w_category": 10, "w_location": 5, "w_time": 5,
+    settings = {"w_text": 50, "w_image": 20, "w_colour": 10, "w_category": 10, "w_location": 5, "w_time": 5, "w_ocr": 20,
                 "high_threshold": 85, "possible_threshold": 65, "store_threshold": 45, "duplicate_threshold": 90,
                 "location_max_distance_m": 800, "time_window_days": 20}
     client.post("/admin/settings", data=settings)

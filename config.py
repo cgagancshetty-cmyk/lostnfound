@@ -71,6 +71,7 @@ class Config:
     TEXT_MODEL_NAME = os.environ.get("FINDIT_TEXT_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
     IMAGE_MODEL_NAME = os.environ.get("FINDIT_IMAGE_MODEL", "clip-ViT-B-32")
     DISABLE_MODELS = _env_bool("FINDIT_DISABLE_MODELS", False)
+    OCR_ENGINE = os.environ.get("FINDIT_OCR", "easyocr")   # "none" turns text reading off
 
     # Default matching configuration. Admins can override these from the
     # Settings page; the overrides are stored in the system_settings table.
@@ -81,6 +82,7 @@ class Config:
         "category": 0.10,
         "location": 0.10,
         "time": 0.05,
+        "ocr": 0.35,    # extra component, only used when text is read from a photo
     }
     MATCH_HIGH_THRESHOLD = 80
     MATCH_POSSIBLE_THRESHOLD = 60
