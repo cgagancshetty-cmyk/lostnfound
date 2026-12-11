@@ -65,6 +65,10 @@
           html += `<li>Category: <strong>${escapeHtml(body.category_label)}</strong> (confidence ${Math.round(body.confidence * 100)}%)`;
           if (body.alternatives.length) html += " — or: " + body.alternatives.map((a) => escapeHtml(a.label)).join(", ");
           html += "</li>";
+        } else if (body.uncertain) {
+          html += "<li>Category: the AI is not sure. Best guesses: " +
+            body.alternatives.map((a) => `${escapeHtml(a.label)} (${Math.round(a.confidence * 100)}%)`).join(", ") +
+            " — please choose the category yourself.</li>";
         } else if (!body.category_available) {
           html += "<li>Category: the object-recognition model is not loaded, please choose the category yourself.</li>";
         }

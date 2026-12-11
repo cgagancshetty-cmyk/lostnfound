@@ -5,6 +5,7 @@ never hard-coded. Sensible defaults let the project run straight away on a
 student laptop.
 """
 import os
+import secrets
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -28,12 +29,31 @@ def _database_url():
     if url.startswith(prefix) and not url.startswith(prefix + "/") and ":memory:" not in url:
         path = url[len(prefix):]
         if not os.path.isabs(path):
-            url = prefix + str(INSTANCE_DIR / path)
+            url = prefix + (INSTANCE_DIR / path).as_posix()   # forward slashes also work on Windows
     return url
 
 
+def _secret_key():
+    """Use SECRET_KEY from the environment/.env. If it is not set, create a
+    random key once and keep it in instance/secret_key, so every installation
+    gets its own key and logins survive a restart."""
+    key = os.environ.get("SECRET_KEY", "").strip()
+    if key and key != "change-me-to-a-long-random-string":
+        return key
+    path = INSTANCE_DIR / "secret_key"
+    try:
+        if path.exists():
+            return path.read_text(encoding="utf-8").strip()
+        INSTANCE_DIR.mkdir(parents=True, exist_ok=True)
+        key = secrets.token_hex(32)
+        path.write_text(key, encoding="utf-8")
+        return key
+    except OSError:
+        return secrets.token_hex(32)   # read-only folder: random key for this run
+
+
 class Config:
-    SECRET_KEY = os.environ.get("SECRET_KEY") or "dev-only-insecure-key-change-me"
+    SECRET_KEY = _secret_key()
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 

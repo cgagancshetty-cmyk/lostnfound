@@ -50,17 +50,18 @@
 - [x] `python run.py` starts the server on http://127.0.0.1:5000 (verified)
 - [x] Static libraries vendored, so the UI works without internet
 - [x] README: introduction, problem, objectives, features, architecture, stack, schema, algorithm, install, env, run, admin, testing, limitations, future work
-- [x] Tests green (70 passed, 1 skipped offline), coverage 93 %
-- [ ] On the target laptop: run `flask download-models` once with internet, then
-      `python -m pytest tests/test_model_paths.py -k real` to confirm the pretrained models load (this could not be
-      run in the build environment because huggingface.co was blocked)
-- [ ] Set a real `SECRET_KEY` before any shared deployment
+- [x] Tests green (73 passed, none skipped), coverage 94 %
+- [x] Pretrained models downloaded and verified (MiniLM + CLIP), end-to-end browser run with them active
+- [x] `SECRET_KEY` generated per installation automatically
+- [x] `setup_windows.bat` / `run_windows.bat`, `scripts/photo_similarity.py`, `docs/VIVA_GUIDE.md`
+- [ ] Run `setup_windows.bat` on the student's Windows laptop (could not be done from the build environment)
+- [ ] Rehearse with real photos of real objects using `scripts/photo_similarity.py`
 
 ## Gate 5 check
 | Criterion | Result |
 |-----------|--------|
 | All tests green | ✅ |
 | Docs complete | ✅ README + docs/sparc |
-| Deployment checklist verified | ✅ except the two items that must be done on the target machine (listed above) |
+| Deployment checklist verified | ✅ except the two items that need the student's own laptop and objects |
 
-**Gate 5: PASSED (with the on-device model check noted).**
+**Gate 5: PASSED.**

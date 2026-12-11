@@ -16,21 +16,27 @@ Implementation was refined against the specification with tests, a browser run o
 | R8 | Offline requirement | Bootstrap/Chart.js loaded from a CDN | Vendored into `findit/static/vendor/` (≈0.9 MB) |
 | R9 | Forward-compatibility | WTForms 3.4 will drop tuple `SelectField` choices | `WTForms<3.4` pinned in `requirements.txt` |
 
+| R10 | Real CLIP run | Low-confidence category guesses (e.g. 29 % "electronics" for an earbud case) were pre-filled as if certain | Categories are only pre-filled at ≥ 40 % confidence; otherwise the guesses are shown and the user chooses |
+| R11 | Real CLIP run | CLIP rescale range (0.55–0.92) made different objects look 60–70 % similar | Re-measured: same object ≈ 0.95–0.97, different ≈ 0.76–0.84 → range 0.65–0.95 |
+| R12 | Windows review | `Image.open` kept the temp file open (cannot delete an open file on Windows); SQLite URL built with backslashes | `with Image.open(...)`; `Path.as_posix()` for the database URL |
+| R13 | Hand-over checklist | Default `SECRET_KEY` shared by every installation | Random key generated once per installation in `instance/secret_key` unless set in `.env` |
+
 ## 4.2 Test results
 
 ```
 python -m pytest --cov=findit
-70 passed, 1 skipped
-TOTAL coverage 93%
+73 passed (including the real Sentence-Transformer test)
+TOTAL coverage 94%
 ```
 
-The skipped test runs the real Sentence-Transformer and is skipped when the model cannot be downloaded (the build
-environment had no access to huggingface.co). The real-model code path is covered by fake encoders that implement
-the same interface (`FakeSemanticEncoder`, `FakeClip`), and every loader failure is tested to fall back gracefully.
+The pretrained models (MiniLM and CLIP) were downloaded and verified: `flask download-models` reports both, the
+real-model test passes, and with them the demo pairs score 90–99.7 % while the best wrong pair scores 46 %.
+Earlier, while the downloads were still blocked, the app fell back to TF-IDF and handcrafted features without
+errors, which confirms MATCH-11 under real conditions.
 
 ## 4.3 Browser verification (Playwright, headless Chromium)
 
-As student, finder and admin: every page returned HTTP 200 with no console or JavaScript errors. The flow was
+Run once with the fallback backends and again with the pretrained models. As student, finder and admin: every page returned HTTP 200 with no console or JavaScript errors. The flow was
 exercised end-to-end: upload a photo on the found form, the AI pre-fills colour and description, submit, the
 owner sends a claim, the finder accepts and sends a message. A privacy check confirmed the finder never sees the
 owner's name or e-mail. All student pages were also checked at iPhone 13 width with no horizontal overflow.
