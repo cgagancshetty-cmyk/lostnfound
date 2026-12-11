@@ -58,6 +58,8 @@
           {% if ai.text_error %}<div class="text-muted ms-4">{{ ai.text_error[:160] }}</div>{% endif %}</li>
         <li><i class="bi {{ 'bi-check-circle-fill text-success' if ai.image_pretrained else 'bi-exclamation-triangle-fill text-warning' }} me-1"></i>Image: {{ ai.image_backend }}
           {% if ai.image_error %}<div class="text-muted ms-4">{{ ai.image_error[:160] }}</div>{% endif %}</li>
+        <li class="mt-2"><i class="bi {{ 'bi-check-circle-fill text-success' if ai.ocr_available else 'bi-exclamation-triangle-fill text-warning' }} me-1"></i>Text on photos (OCR): {{ ai.ocr_backend }}
+          {% if ai.ocr_error %}<div class="text-muted ms-4">{{ ai.ocr_error[:160] }}</div>{% endif %}</li>
       </ul>
       {% if not (ai.text_semantic and ai.image_pretrained) %}
         <p class="small text-muted mt-2 mb-0">Fallback mode is active. Run <code>flask download-models</code> with internet access to enable the pretrained models (see README).</p>

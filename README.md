@@ -38,7 +38,7 @@ juice corner", and phone numbers end up shared with strangers.
 | Area | What you can do |
 |------|-----------------|
 | Students | Register/login · report lost items (optional photo, private identifying details) · report found items with **zero-effort AI suggestions** (category, colour, description from the photo) · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
-| AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
+| AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components, plus **text read from the photo** (names and roll numbers on ID cards, brands) · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
 | Safe handover | Claim with proof of ownership → finder accepts/rejects → in-app messages (owner/finder shown by role only) → owner confirms recovery |
 | Community | Anonymous alerts for unfound items (contact details stripped) · "I saw something" sightings without claiming · "I found it" pre-fills the found form · new found reports are matched against every open lost report |
 | Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations with map coordinates · matching weights/thresholds · re-run matching · activity log · AI model status |
@@ -56,6 +56,7 @@ Service layer: matching_service · lifecycle (claim workflow) · alerts · notif
 SQLAlchemy models ── SQLite         AI layer (no Flask, no DB):
 (instance/findit.db)                  text_processing.py   Sentence-Transformers  → TF-IDF fallback
                                       image_processing.py  CLIP (embeddings + zero-shot category) → handcrafted fallback
+                                      ocr.py               EasyOCR (text on photos) → component left out
                                       matching_engine.py   hybrid weighted score + explanations
 ```
 
@@ -94,7 +95,7 @@ docs/sparc/               SPARC phase documents
 | Frontend | HTML5, CSS3, JavaScript, Bootstrap 5.3, Bootstrap Icons, Chart.js 4 (all served locally) |
 | Backend | Python 3.10+, Flask 3, Flask-Login, Flask-WTF (CSRF), Werkzeug |
 | Database | SQLite + SQLAlchemy ORM (Flask-SQLAlchemy) |
-| AI/ML | sentence-transformers (`all-MiniLM-L6-v2`, `clip-ViT-B-32`), PyTorch (CPU), scikit-learn, NumPy, Pillow |
+| AI/ML | sentence-transformers (`all-MiniLM-L6-v2`, `clip-ViT-B-32`), EasyOCR, PyTorch (CPU), scikit-learn, NumPy, Pillow |
 | Testing | pytest, pytest-cov |
 
 ## 6. Database schema
@@ -103,9 +104,9 @@ docs/sparc/               SPARC phase documents
 |-------|---------|-------------------|
 | `users` | students & admins | `email` (unique), `password_hash`, `role`, `is_enabled` |
 | `campus_locations` | places on campus | `name` (unique), `zone`, `map_x`, `map_y` (metres) |
-| `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
+| `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `ocr_text` (private), `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
 | `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id` |
-| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores, `reasons_json`, `status` (claim workflow), `claim_message` |
+| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message` |
 | `match_messages` | owner↔finder chat | `match_id` FK, `sender_id` FK, `body` |
 | `notifications` | in-app notifications | `user_id` FK, `kind`, `title`, `message`, `link`, `is_read` |
 | `community_alerts` | anonymous alerts | `lost_item_id` FK (unique), `title`, `message`, `category`, `is_active` |
@@ -125,9 +126,10 @@ When a report is saved, FindIT:
 1. Builds a **search text**: `"<colour> <name>. Category: <category>. Brand: <brand>. <description>. <private details>"`.
 2. Computes and caches a **text embedding** with Sentence-Transformers `all-MiniLM-L6-v2` (384 numbers).
 3. If there is a photo, computes and caches an **image embedding** with CLIP ViT-B/32 (512 numbers).
-4. Compares the report with every open report of the opposite type (never with the same user's reports).
+4. If there is a photo, reads the **text on it** with EasyOCR (stored privately).
+5. Compares the report with every open report of the opposite type (never with the same user's reports).
 
-For each pair, six similarities between 0 and 1 are computed:
+For each pair, six similarities between 0 and 1 are computed, plus a seventh when the found item's photo has text on it:
 
 | Component | How | Default weight |
 |-----------|-----|---------------:|
@@ -137,6 +139,7 @@ For each pair, six similarities between 0 and 1 are computed:
 | Category | same 1 · related (earphones/electronics…) 0.5 · else 0 | 10 % |
 | Location | same place 1 · linear decrease with distance to 0 at 600 m · same zone ≥ 0.5 | 10 % |
 | Time | found ≤ 2 days after loss 1 · linear decrease to 0 at 30 days · found > 24 h *before* loss 0 | 5 % |
+| Text on item | words read from the found photo that match the owner (see below) | +35 (extra) |
 
 **Final score** = weighted average × 100, using **only the components that are available**:
 
@@ -162,9 +165,30 @@ Nearby reported locations (Canteen and Juice Corner, about 40 m apart)."*
 > ⚠️ The score is a **similarity ranking**, not a calibrated probability that two items are the same object.
 > Ownership is confirmed by the owner's proof in the claim workflow.
 
+**Text on item (OCR):** EasyOCR reads the text on the found item's photo, e.g. *"STUDENT IDENTITY CARD Name: PRIYA
+NAIR Roll No: 23CS112"*. Words printed on every card (college, student, identity…), colours and department names are
+ignored. The rest is compared with the owner's details. For ID cards these are the owner's account name, student ID and
+private details. For other items they are the whole lost report. Small OCR mistakes are tolerated (`RAHUI` = `RAHUL`,
+`23C5112` = `23CS112`), but a classmate's roll number one digit away is not.
+
+| Situation | Score |
+|-----------|------:|
+| Ordinary item, a word matches (brand, a name written inside) | 1 |
+| Ordinary item, nothing matches | left out: an unmentioned brand is not evidence against |
+| ID card | share of matching words, 3 (name, surname, roll no.) = 1 |
+| ID card with a readable name/number, nothing matches | 0 |
+
+The extracted text is **private**: only the student who uploaded the photo and admins see it, and the reasons only
+say "matches"/"does not match". (The photo itself is still shown to a possible owner, like every found-item photo,
+but a card with someone else's name now scores low, and students are never shown low matches.) There is no face
+recognition.
+Measured on photos of two ID cards found in the Seminar Hall: Priya's own card scored **90.7 % (high)**, another
+student's card **57.3 % (low)**. Each photo took about 2 seconds to read on a CPU.
+
 **Zero-effort reporting:** CLIP compares the photo with sentences like "a photo of wireless earbuds in a charging
 case" (zero-shot classification) to suggest a category with a confidence. A Pillow-based routine removes the
-background and detects the main colour, and a template builds a description. The user can change everything.
+background and detects the main colour, and a template builds a description. If CLIP is unsure but the photo's text
+looks like an ID card ("student", "identity", "roll"…), ID Card is suggested. The user can change everything.
 
 **Fallbacks** (used automatically if a model cannot be downloaded or loaded; shown on the admin dashboard):
 - Text → TF-IDF (word + character n-grams) with a small campus synonym list (earbuds = earphones = headphones…).
@@ -177,9 +201,11 @@ background and detects the main colour, and a template builds a description. The
 |-------|------|-----|
 | `sentence-transformers/all-MiniLM-L6-v2` | ~90 MB | fast on CPU, good for short descriptions |
 | `clip-ViT-B-32` | ~600 MB, ~1 GB RAM | one model gives image embeddings **and** category suggestions |
+| EasyOCR (English) | ~95 MB + OpenCV/torchvision | installs with pip only (Tesseract needs a separate Windows installer); runs on the same PyTorch |
 
 On a low-memory laptop set `FINDIT_IMAGE_MODEL=none`. Matching still works with the lightweight image features,
-but photos are compared less accurately and categories are not suggested.
+but photos are compared less accurately and categories are not suggested. `FINDIT_OCR=none` turns text reading off
+(saves ~2 s per photo); the "Text on item" component is then simply left out.
 
 ## 8. Installation (Windows, macOS, Linux)
 
@@ -235,6 +261,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `ALLOWED_EMAIL_DOMAIN` | empty | e.g. `college.edu` to restrict registration |
 | `FINDIT_TEXT_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | text model |
 | `FINDIT_IMAGE_MODEL` | `clip-ViT-B-32` | image model, or `none` |
+| `FINDIT_OCR` | `easyocr` | text reading on photos, or `none` |
 | `FINDIT_DISABLE_MODELS` | `0` | `1` = never load pretrained models |
 | `MAX_UPLOAD_MB` | `5` | photo size limit |
 
@@ -310,7 +337,9 @@ category guess and colour for each photo, and whether same-object pairs score hi
 | Steel water bottle ↔ Water bottle | 99.7 % high |
 | Scientific calculator ↔ Calculator (no photo on one side) | 98 % high |
 | Best *wrong* pair (bottle ↔ earphones) | 46 % low |
-| Student ID card ↔ anything | ≤ 35 %, stays active with an alert |
+| Student ID card ↔ anything (app demo data, no card found yet) | ≤ 35 %, stays active with an alert |
+| Priya's ID card ↔ found card with her name (photo, real OCR) | 90.7 % high |
+| Priya's ID card ↔ found card with another student's name | 57.3 % low |
 
 Text, *"Black wireless earbuds inside a small charging case"* vs *"Black Bluetooth earphones with a storage box"*:
 raw cosine 0.68 (water bottle 0.24, calculator −0.01). `tests/test_model_paths.py::test_real_models_if_available`
@@ -322,6 +351,7 @@ runs the real Sentence-Transformer when it is downloaded (it is skipped otherwis
 | `test_reports.py` | lost/found reporting, photo upload validation, colour detection, AI analysis endpoint, privacy of reports and photos, community alert creation |
 | `test_matching_engine.py` | text similarity, image similarity, missing images, different descriptions, each component, weights/thresholds, duplicate scoring, model-load fallback |
 | `test_workflows.py` | automatic matching, notifications, duplicate-match prevention, claim → recovery, rejection, sightings, duplicate flagging, admin tools |
+| `test_ocr.py` | OCR word matching and look-alike characters, ID-card rules, privacy of the read text, ID-card hint, admin status, database upgrade, real EasyOCR (if installed) |
 | `test_model_paths.py` | CLIP zero-shot category suggestion (fake model), zero-effort found report, demo seeding, real model (if available) |
 
 **Preparing for the viva:** [`docs/VIVA_GUIDE.md`](docs/VIVA_GUIDE.md) explains the algorithm with a fully worked
@@ -331,7 +361,9 @@ example, the code path of a submission, likely questions with answers, and a fiv
 
 - Scores are heuristic similarity scores, not probabilities; thresholds may need tuning for your campus.
 - Photos only show what an item looks like. Two identical black earbud cases look the same to the AI, so
-  ownership must be proven in the claim step. Serial numbers and ownership cannot be read from ordinary photos.
+  ownership must be proven in the claim step.
+- OCR reads clear printed text well; blurry photos, handwriting and tiny serial numbers are often misread, and an
+  unreadable photo simply adds no evidence. A name that matches is strong evidence, not proof.
 - The handcrafted image fallback is fooled by objects of similar colour and shape, and suggests no categories.
 - Location similarity uses approximate coordinates that an admin enters; it is not GPS.
 - Matching runs synchronously when a report is submitted: fine for thousands of reports, not for very large scale.
@@ -346,7 +378,8 @@ example, the code path of a submission, likely questions with answers, and a fiv
 
 - E-mail / push notifications and a weekly digest of community alerts.
 - Interactive campus map for picking locations.
-- OCR to read printed names on ID cards (with consent) for faster ID-card returns.
+- More OCR languages (EasyOCR supports Hindi, Kannada, Tamil… via `languages=`), and blurring names on ID-card photos
+  before they are shown to a possible owner.
 - Learn weights from confirmed recoveries (logistic regression on component scores).
 - A vector index (e.g. FAISS) for very large deployments; background job queue for matching.
 - Handover QR codes for the security office; Alembic migrations; a multilingual text model.

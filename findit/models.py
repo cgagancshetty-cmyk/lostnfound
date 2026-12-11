@@ -173,6 +173,9 @@ class ReportMixin(TimestampMixin):
     text_embedding_model = db.Column(db.String(120))
     image_embedding = db.Column(db.LargeBinary)
     image_embedding_model = db.Column(db.String(120))
+    # Text read from the photo (OCR). PRIVATE: shown only to the reporter and
+    # admins. None = not read yet, "" = read but no text found.
+    ocr_text = db.Column(db.Text)
 
     # Admin review
     needs_review = db.Column(db.Boolean, nullable=False, default=False, index=True)
@@ -298,6 +301,7 @@ class Match(TimestampMixin, db.Model):
     category_score = db.Column(db.Float)
     location_score = db.Column(db.Float)
     time_score = db.Column(db.Float)
+    ocr_score = db.Column(db.Float)
     reasons_json = db.Column(db.Text, default="[]")
     engine_info = db.Column(db.String(200))    # which AI backends produced the score
 
@@ -329,6 +333,7 @@ class Match(TimestampMixin, db.Model):
         return {
             "text": self.text_score, "image": self.image_score, "colour": self.colour_score,
             "category": self.category_score, "location": self.location_score, "time": self.time_score,
+            "ocr": self.ocr_score,
         }
 
     def involves(self, user):

@@ -140,6 +140,7 @@ class SettingsForm(FlaskForm):
     w_category = FloatField("Category", validators=[InputRequired(), NumberRange(0, 100)])
     w_location = FloatField("Location", validators=[InputRequired(), NumberRange(0, 100)])
     w_time = FloatField("Time", validators=[InputRequired(), NumberRange(0, 100)])
+    w_ocr = FloatField("Text on item", validators=[InputRequired(), NumberRange(0, 100)])
     high_threshold = IntegerField("High similarity threshold", validators=[InputRequired(), NumberRange(1, 100)])
     possible_threshold = IntegerField("Possible match threshold", validators=[InputRequired(), NumberRange(1, 100)])
     store_threshold = IntegerField("Minimum score to store", validators=[InputRequired(), NumberRange(0, 100)])
@@ -152,7 +153,7 @@ class SettingsForm(FlaskForm):
         if not super().validate(extra_validators):
             return False
         total = sum(f.data for f in (self.w_text, self.w_image, self.w_colour,
-                                     self.w_category, self.w_location, self.w_time))
+                                     self.w_category, self.w_location, self.w_time, self.w_ocr))
         if total <= 0:
             self.w_text.errors.append("At least one weight must be greater than zero.")
             return False

@@ -46,6 +46,30 @@ probabilities), and the probabilities of the sentences belonging to each categor
 means the model was never trained on our categories; we only describe them in words. Below 40% confidence we don't
 pre-fill the category; we show the guesses and let the student choose.
 
+### Reading text on the photo (OCR)
+
+CLIP can't read. EasyOCR is a second pretrained model: one network finds where text is, and another reads it. On a
+found ID card it reads something like *"STUDENT IDENTITY CARD Name: PRIYA NAIR Roll No: 23C5112"*. Note the S read
+as 5.
+
+How the "Text on item" score is made (`findit/ai/ocr.py`):
+1. Split into words and throw away words printed on *every* card ("student", "identity", "college"), colours and
+   department names. Left: `priya`, `nair`, `23c5112`, plus the college name.
+2. Compare with the owner. For an ID card, that means only their account name, student ID and private details, not
+   "CSE 2nd year" in the description, which hundreds of students share.
+3. Words with digits (roll numbers) must match exactly after fixing look-alikes (S→5, O→0, I/L→1), so `23C5112` =
+   `23CS112` but `23CS118` ≠ `23CS112`. Names may differ by one letter (`RAHUI` ≈ `RAHUL`).
+4. ID card: score = matching words ÷ 3, with name + surname + roll number counting as full. A readable card where
+   nothing matches scores **0**. Other items: any matching word (a brand, a name written inside) scores **1**;
+   nothing matching is *left out*, because an unmentioned brand isn't evidence against.
+
+Its weight is 35 (as important as the description) and, like the photo, it only counts when it exists. Measured
+with photos of two cards found in the Seminar Hall: Priya's card **90.7 %**, another student's card **57.3 %**.
+
+The extracted words are **never shown** to the other student, only "matches"/"does not match". Honest caveat: the
+*photo* of a found card is still shown to a possible owner, like any found-item photo. OCR actually helps here,
+because a card with someone else's name drops to "low", and students never see low matches.
+
 ## 4. The other four components (simple rules, no AI)
 
 | Component | Rule | Earbuds example |
@@ -86,7 +110,7 @@ Admins can change weights and thresholds on the Settings page.
 
 1. `reports/routes.py: report_found()` validates the form and saves the photo (`services/uploads.py`).
 2. `matching_service.prepare_report()` builds the search text and stores the text and image vectors in the database
-   (so they're computed once, not on every comparison).
+   (so they're computed once, not on every comparison). It also reads the text on the photo once (`ocr_text`).
 3. `check_duplicates()` compares the report with other reports of the **same** type; near-identical ones are flagged
    for the admin.
 4. `run_matching()` loads all **open** reports of the other type (never the same student's own), calls
@@ -113,8 +137,22 @@ can be tuned on the admin Settings page.
 The loaders catch the error and switch to TF-IDF text matching and handcrafted image features (colour histogram +
 edge directions). The admin dashboard shows which backend is active. The app never crashes because of a model.
 
-**Q: Can the AI tell who owns an item, or read a serial number?**
-No. It only measures visual and textual similarity. Two identical black earbud cases look the same to it.
+**Q: Can the AI tell who owns an item?**
+Not from how an item looks: two identical black earbud cases look the same to it. It *can* read the text on an item
+(OCR): a name and roll number on an ID card that match the owner's account are strong evidence, which is why that
+pair scores 90 % and another student's card 57 %. It's still evidence, not proof. The claim step decides.
+
+**Q: Why EasyOCR and not Tesseract or OpenCV?**
+Tesseract needs a separate Windows installer and PATH setup; EasyOCR installs with `pip` and runs on the PyTorch we
+already have. OpenCV comes in as a dependency of EasyOCR, but we don't need it for anything ourselves.
+
+**Q: Isn't reading names on ID cards a privacy problem?**
+That's why the text is stored privately (only the finder who photographed it and admins see it), never put in
+alerts or descriptions, and reasons never quote it. There is no face recognition.
+
+**Q: What if OCR misreads the name?**
+One wrong letter in a name, or S/5 and O/0 mix-ups in roll numbers, are tolerated. If it's unreadable, the component
+just doesn't count (or counts against for an ID card), and description, colour, place and time still decide.
 
 **Q: How do you stop people from seeing private data?**
 Photos are served only to the reporter, admins and the other side of a match. Alerts are built from public fields
@@ -136,6 +174,9 @@ be created separately for each table, and `@declared_attr` does that.
    colour and description. Pick the Library and submit. "Your report matches 1 lost-item report."
 3. Back as Priya: open the notification, then the match page. Point at the score, the reasons and the photos side by side.
 4. Claim with a private detail → Rahul accepts → chat → Priya clicks *I received my item*.
-5. Log in as admin: dashboard charts, the AI engine status card (shows the pretrained models), Settings weights.
+5. Log in as admin: dashboard charts, the AI engine status card (shows the pretrained models and OCR), Settings weights.
+6. Optional, OCR: print or neatly write a card "STUDENT IDENTITY CARD · Name: PRIYA NAIR · Roll No: 23CS112". Log in
+   as `rahul@college.edu`, report it found at the Seminar Hall with a photo of it. The form shows the text it read.
+   Priya (who has a lost ID card in the demo data) gets a high match where *Text on item* is 100 %. Or run `python scripts/demo_matching.py` and look at lost #4: card #105 (her name) vs #106 (someone else's).
 
 Before the demo, run `python scripts/photo_similarity.py <folder>` on your own photos to check the scores.

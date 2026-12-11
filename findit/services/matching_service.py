@@ -1,6 +1,7 @@
 """Connects the database with the AI matching engine.
 
-* prepare_report()   builds the search text and caches AI embeddings
+* prepare_report()   builds the search text, caches AI embeddings and reads
+                     the text on the photo (OCR)
 * run_matching()     compares one report with all open reports of the other type,
                      stores Match rows (no duplicates) and sends notifications
 * check_duplicates() flags near-identical reports of the same type for admin review
@@ -11,7 +12,7 @@ import logging
 
 from flask import current_app
 
-from ..ai import image_processing, text_processing
+from ..ai import image_processing, ocr, text_processing
 from ..ai.matching_engine import ItemFeatures, LocationInfo, MatchingEngine
 from ..extensions import db
 from ..models import CATEGORY_LABELS, FoundItem, LostItem, Match, MatchStatus, Status
@@ -56,6 +57,25 @@ def prepare_report(report):
     else:
         report.set_text_embedding(None, None)
     _refresh_image_embedding(report, force=True)
+    _refresh_ocr_text(report)
+
+
+def _refresh_ocr_text(report):
+    """Read the text on the photo once (None = not read yet)."""
+    if report.ocr_text is not None:
+        return
+    path = image_path(report.image_filename)
+    reader = ocr.get_text_reader()
+    if path and reader.available:
+        report.ocr_text = reader.read(path)
+
+
+def _owner_details(report):
+    """Owner's name, student ID and private details - only for comparing with
+    text on a found item inside the engine, never displayed."""
+    if report.kind != "lost" or report.user is None:
+        return ""
+    return " ".join(filter(None, (report.user.name, report.user.student_id, report.identifying_marks)))
 
 
 def _refresh_image_embedding(report, force=False):
@@ -82,6 +102,7 @@ def to_features(report):
         # cached vector missing or produced by another model -> recompute
         report.set_text_embedding(t_enc.encode([report.search_text])[0], model_id)
     _refresh_image_embedding(report)
+    _refresh_ocr_text(report)
 
     loc = None
     if report.location is not None:
@@ -95,6 +116,8 @@ def to_features(report):
         image_embedding=report.get_image_embedding(),
         image_embedding_model=report.image_embedding_model,
         title=report.item_name,
+        ocr_text=report.ocr_text or "",
+        private_text=_owner_details(report),
     )
 
 
@@ -149,6 +172,7 @@ def _save_result(result, lost, found, settings, notify_users):
     match.text_score, match.image_score = comps["text"], comps["image"]
     match.colour_score, match.category_score = comps["colour"], comps["category"]
     match.location_score, match.time_score = comps["location"], comps["time"]
+    match.ocr_score = comps.get("ocr")
     match.reasons_json = json.dumps(result.reasons)
     match.engine_info = result.engine_info[:200]
     if existing is None:
@@ -218,7 +242,11 @@ def model_status():
     """Information shown on the admin dashboard."""
     t_enc = text_processing.get_text_encoder()
     i_enc = image_processing.get_image_encoder()
+    reader = ocr.get_text_reader()
     return {
+        "ocr_available": reader.available,
+        "ocr_backend": reader.backend_label,
+        "ocr_error": reader.load_error,
         "text_backend": t_enc.backend_label,
         "text_semantic": t_enc.is_semantic,
         "text_error": t_enc.load_error,

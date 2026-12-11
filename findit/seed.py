@@ -30,8 +30,27 @@ DEFAULT_LOCATIONS = [
 ]
 
 
+# Columns added after the first release: (table, column, SQL type).
+# create_all() never changes existing tables, so older databases get them here.
+ADDED_COLUMNS = [
+    ("lost_items", "ocr_text", "TEXT"),
+    ("found_items", "ocr_text", "TEXT"),
+    ("matches", "ocr_score", "FLOAT"),
+]
+
+
+def _add_missing_columns():
+    inspector = db.inspect(db.engine)
+    for table, column, sql_type in ADDED_COLUMNS:
+        existing = {c["name"] for c in inspector.get_columns(table)}
+        if column not in existing:
+            db.session.execute(db.text(f"ALTER TABLE {table} ADD COLUMN {column} {sql_type}"))
+    db.session.commit()
+
+
 def ensure_database():
     db.create_all()
+    _add_missing_columns()
     if CampusLocation.query.count() == 0:
         for name, zone, x, y, desc in DEFAULT_LOCATIONS:
             db.session.add(CampusLocation(name=name, zone=zone, map_x=x, map_y=y, description=desc))

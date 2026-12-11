@@ -280,9 +280,9 @@ def settings():
                     "location_max_distance_m", "time_window_days"):
             getattr(form, key).data = int(current[key])
     if form.validate_on_submit():
-        raw = {comp: getattr(form, f"w_{comp}").data for comp in COMPONENTS}
-        total = sum(raw.values())
-        weights = {k: round(v / total, 4) for k, v in raw.items()}
+        # Stored as typed (35 -> 0.35). Weights are relative: the engine
+        # normalises them over the components available for each pair.
+        weights = {comp: round(getattr(form, f"w_{comp}").data / 100, 4) for comp in COMPONENTS}
         save_settings({
             "weights": weights,
             "high_threshold": form.high_threshold.data,
@@ -294,7 +294,7 @@ def settings():
         })
         log_activity("settings_updated", ", ".join(f"{k}={v:.2f}" for k, v in weights.items()), current_user.id)
         db.session.commit()
-        flash("Settings saved. Weights were normalised to add up to 100%. Use 'Re-run matching' to apply "
-              "them to existing reports.", "success")
+        flash("Settings saved. Weights are relative and are normalised for every pair over the information "
+              "available. Use 'Re-run matching' to apply them to existing reports.", "success")
         return redirect(url_for("admin.settings"))
     return render_template("admin/settings.html", form=form, current=current, ai=model_status())

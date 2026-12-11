@@ -69,6 +69,9 @@ def register_cli(app):
         click.echo(f"Text model : {t.backend_label}" + (f"  [error: {t.load_error}]" if t.load_error else ""))
         i = image_processing.get_image_encoder()
         click.echo(f"Image model: {i.backend_label}" + (f"  [error: {i.load_error}]" if i.load_error else ""))
+        from .ai import ocr
+        r = ocr.get_text_reader()
+        click.echo(f"Text reader: {r.backend_label}" + (f"  [error: {r.load_error}]" if r.load_error else ""))
 
     @app.cli.command("rematch")
     def rematch():
