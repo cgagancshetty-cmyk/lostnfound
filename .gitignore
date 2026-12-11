@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+instance/*.db
+instance/uploads/*
+!instance/uploads/.gitkeep
+.pytest_cache/
+model_cache/
+*.log
+
+# Ruflo runtime files (from `npx ruflo init`)
+.claude-flow/data/
+.claude-flow/logs/
+.claude-flow/sessions/
+.claude-flow/mods/
+.claude/settings.local.json
+.claude/settings.json.bak-*

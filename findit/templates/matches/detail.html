@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Match #{{ match.id }}{% endblock %}
+{% set lost = match.lost_item %}{% set found = match.found_item %}
+{% block content %}
+<div class="fi-card fi-card-body mb-4">
+  <div class="d-flex flex-wrap align-items-center gap-4">
+    {{ ui.score_ring(match.score, 'lg') }}
+    <div class="flex-grow-1">
+      <div class="text-uppercase small fw-bold text-muted">{{ 'Potential match found' if match.level == 'high' else 'Possible match' }}</div>
+      <h1 class="h4 page-title mb-1">{{ lost.item_name }} <i class="bi bi-arrow-left-right mx-1 text-muted"></i> {{ found.item_name }}</h1>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        {{ ui.level_badge(match.level) }}
+        <span class="status-badge status-under_verification">{{ match.status_label }}</span>
+        <span class="small text-muted">You are the <strong>{{ role }}</strong></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for item, label in [(lost, 'Lost report'), (found, 'Found report')] %}
+  <div class="col-md-6">
+    <div class="fi-card fi-card-body h-100">
+      <div class="small fw-bold text-uppercase text-muted mb-2">{{ label }}</div>
+      {{ ui.thumb(item, 'item-photo mb-3') }}
+      <h2 class="h5 fw-bold">{{ item.item_name }}</h2>
+      <p class="small text-muted">{{ item.description }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-4">Category</dt><dd class="col-8">{{ item.category_label }}</dd>
+        <dt class="col-4">Colour</dt><dd class="col-8">{{ (item.colour or '—')|title }}</dd>
+        {% if item.brand %}<dt class="col-4">Brand</dt><dd class="col-8">{{ item.brand }}</dd>{% endif %}
+        <dt class="col-4">Location</dt><dd class="col-8">{{ item.location_name }}</dd>
+        <dt class="col-4">{{ 'Lost' if item.kind == 'lost' else 'Found' }}</dt><dd class="col-8">{{ item.event_time|dt }}</dd>
+        {% if item.kind == 'found' and item.handover_point and role in ('owner', 'admin') and match.status == MatchStatus.ACCEPTED %}
+          <dt class="col-4">Kept at</dt><dd class="col-8">{{ item.handover_point }}</dd>{% endif %}
+        {% if item.kind == 'lost' and role in ('owner', 'admin') and item.identifying_marks %}
+          <dt class="col-4">Private</dt><dd class="col-8"><i class="bi bi-lock me-1"></i>{{ item.identifying_marks }}</dd>{% endif %}
+      </dl>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="col-lg-6">
+    <div class="fi-card h-100">
+      <div class="fi-card-header"><h2><i class="bi bi-lightbulb me-2"></i>Why this match?</h2></div>
+      <div class="fi-card-body">
+        <ul class="list-unstyled mb-3">
+          {% for r in match.reasons %}
+            <li class="mb-2"><i class="bi {{ 'bi-check-circle-fill text-success' if r.positive else ('bi-dash-circle text-muted' if r.positive is none else 'bi-x-circle text-danger') }} me-2"></i>{{ r.text }}</li>
+          {% endfor %}
+        </ul>
+        {% for key, value in match.component_scores().items() %}
+          <div class="d-flex align-items-center gap-2 mb-2 small">
+            <span style="width:80px">{{ {'text':'Description','image':'Photo','colour':'Colour','category':'Category','location':'Location','time':'Time'}[key] }}</span>
+            <div class="component-bar flex-grow-1">{% if value is not none %}<div style="width: {{ (value * 100)|round }}%"></div>{% endif %}</div>
+            <span style="width:42px" class="text-end">{{ value|pct }}</span>
+          </div>
+        {% endfor %}
+        <p class="small text-muted mt-3 mb-0">“—” = information missing on one side, left out of the score (other weights re-normalised).
+          {% if role == 'admin' %}<br>Engine: {{ match.engine_info }}{% endif %}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="fi-card h-100" id="messages">
+      <div class="fi-card-header"><h2><i class="bi bi-shield-check me-2"></i>Claim &amp; handover</h2></div>
+      <div class="fi-card-body">
+        {% if match.status == MatchStatus.SUGGESTED %}
+          {% if role == 'owner' %}
+            <p class="small">Is this your item? Send a claim with a detail only the owner would know. The finder will see your proof — not your name or contact details.</p>
+            <form method="post" action="{{ url_for('matches.claim', match_id=match.id) }}">
+              {{ claim_form.hidden_tag() }}
+              {{ ui.form_field(claim_form.proof) }}
+              <button class="btn btn-primary" type="submit"><i class="bi bi-hand-index me-1"></i>This is mine — send claim</button>
+            </form>
+          {% elif role == 'finder' %}
+            <p class="small mb-0">The owner has been notified. You'll get a notification when they send a claim with proof of ownership.</p>
+          {% endif %}
+          {% if role in ('owner', 'finder') %}
+            <form method="post" action="{{ url_for('matches.dismiss', match_id=match.id) }}" class="mt-3" data-confirm="Dismiss this match as not the same item?">{{ ui.csrf() }}
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Not a match</button></form>
+          {% endif %}
+        {% else %}
+          {% if match.claim_message %}
+            <div class="bg-primary-soft rounded-3 p-2 small mb-3"><strong>Owner's proof of ownership:</strong> {{ match.claim_message }}</div>
+          {% endif %}
+          {% if match.status == MatchStatus.CLAIM_REQUESTED and role == 'finder' %}
+            <p class="small">Does the proof match the item you found? If yes, accept and agree a safe place to meet (e.g. security office or library desk).</p>
+            <div class="d-flex gap-2 mb-3">
+              <form method="post" action="{{ url_for('matches.respond', match_id=match.id) }}">{{ ui.csrf() }}<input type="hidden" name="decision" value="accept">
+                <button class="btn btn-success" type="submit"><i class="bi bi-check-lg me-1"></i>Accept claim</button></form>
+              <form method="post" action="{{ url_for('matches.respond', match_id=match.id) }}" data-confirm="Reject this claim?">{{ ui.csrf() }}<input type="hidden" name="decision" value="reject">
+                <button class="btn btn-outline-danger" type="submit">Reject</button></form>
+            </div>
+          {% elif match.status == MatchStatus.CLAIM_REQUESTED %}
+            <p class="small">Waiting for the finder to review the claim.</p>
+          {% elif match.status == MatchStatus.ACCEPTED and role == 'owner' %}
+            <form method="post" action="{{ url_for('matches.complete', match_id=match.id) }}" class="mb-3" data-confirm="Confirm you have your item back?">{{ ui.csrf() }}
+              <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle me-1"></i>I received my item</button></form>
+          {% elif match.status == MatchStatus.COMPLETED %}
+            <div class="alert alert-success small"><i class="bi bi-check2-circle me-1"></i>Item recovered. Case closed.</div>
+          {% elif match.status in (MatchStatus.REJECTED, MatchStatus.DISMISSED) %}
+            <div class="alert alert-secondary small">This match was {{ match.status_label|lower }}.</div>
+          {% endif %}
+
+          {% if match.messages or match.status in (MatchStatus.CLAIM_REQUESTED, MatchStatus.ACCEPTED) %}
+            <div class="small fw-bold text-muted mb-2">Messages (contact details are not shared)</div>
+            <div class="mb-2">
+              {% for msg in match.messages %}
+                {% set sender_role = 'Owner' if msg.sender_id == lost.user_id else 'Finder' %}
+                <div class="msg {{ 'mine' if msg.sender_id == current_user.id else 'theirs' }}">
+                  <div>{{ msg.body }}</div><div class="when">{{ sender_role }} · {{ msg.created_at|dt('%d %b %I:%M %p') }}</div>
+                </div>
+              {% else %}<div class="small text-muted mb-2">No messages yet.</div>{% endfor %}
+            </div>
+            {% if role in ('owner', 'finder') and match.status in (MatchStatus.CLAIM_REQUESTED, MatchStatus.ACCEPTED) %}
+              <form method="post" action="{{ url_for('matches.message', match_id=match.id) }}">
+                {{ message_form.hidden_tag() }}
+                <div class="input-group">
+                  {{ message_form.body(class_='form-control', rows=1) }}
+                  <button class="btn btn-primary" type="submit" aria-label="Send"><i class="bi bi-send"></i></button>
+                </div>
+                <div class="form-text">Meet in a public place on campus. Never share passwords or OTPs.</div>
+              </form>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

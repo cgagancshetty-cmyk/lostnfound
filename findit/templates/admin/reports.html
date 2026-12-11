@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Manage reports{% endblock %}
+{% block content %}
+<h1 class="h3 page-title mb-3">Manage reports</h1>
+<div class="d-flex flex-wrap gap-2 justify-content-between mb-3">
+  <ul class="nav nav-pills">
+    <li class="nav-item"><a class="nav-link {{ 'active' if kind == 'lost' }}" href="{{ url_for('admin.reports', kind='lost') }}">Lost</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if kind == 'found' }}" href="{{ url_for('admin.reports', kind='found') }}">Found</a></li>
+  </ul>
+  <form class="d-flex flex-wrap gap-2" method="get">
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <input class="form-control form-control-sm" style="max-width:200px" type="search" name="q" value="{{ search }}" placeholder="Search name/description" aria-label="Search">
+    <select name="status" class="form-select form-select-sm" style="max-width:180px" aria-label="Status">
+      <option value="">All statuses</option>
+      {% for key, label in Status.LABELS.items() %}<option value="{{ key }}" {{ 'selected' if status == key }}>{{ label }}</option>{% endfor %}
+    </select>
+    <div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="review" value="1" id="review" {{ 'checked' if request.args.get('review') }}><label class="form-check-label small" for="review">Flagged</label></div>
+    {% if kind == 'found' %}<div class="form-check align-self-center"><input class="form-check-input" type="checkbox" name="unverified" value="1" id="unv" {{ 'checked' if request.args.get('unverified') }}><label class="form-check-label small" for="unv">Unverified</label></div>{% endif %}
+    <button class="btn btn-sm btn-primary" type="submit">Filter</button>
+  </form>
+</div>
+<div class="fi-card table-responsive">
+  <table class="table table-hover align-middle mb-0">
+    <thead class="small text-muted"><tr><th>#</th><th>Item</th><th>Reporter</th><th>Location</th><th>Date</th><th>Status</th><th>Flags</th></tr></thead>
+    <tbody>
+    {% for item in pagination.items %}
+      <tr>
+        <td class="small">{{ item.id }}</td>
+        <td><a href="{{ url_for('admin.report_detail', kind=kind, item_id=item.id) }}" class="fw-semibold">{{ item.item_name }}</a><div class="small text-muted">{{ item.category_label }}</div></td>
+        <td class="small">{{ item.user.name }}</td>
+        <td class="small">{{ item.location_name }}</td>
+        <td class="small">{{ item.event_time|dt('%d %b %Y') }}</td>
+        <td>{{ ui.status_badge(item.status) }}</td>
+        <td class="small">
+          {% if item.needs_review %}<span class="badge text-bg-danger" title="{{ item.review_reason }}"><i class="bi bi-flag"></i> Review</span>{% endif %}
+          {% if kind == 'found' %}{% if item.is_verified %}<span class="badge text-bg-success">Verified</span>{% else %}<span class="badge text-bg-light">Unverified</span>{% endif %}{% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="7">{{ ui.empty('inbox', 'No reports found.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ ui.pager(pagination, 'admin.reports', kind=kind, status=status, q=search) }}
+{% endblock %}

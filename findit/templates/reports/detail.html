@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}{{ item.item_name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{{ url_for('reports.my_reports', tab=kind) }}">My reports</a></li>
+  <li class="breadcrumb-item active">{{ kind|title }} #{{ item.id }}</li>
+</ol></nav>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="fi-card fi-card-body">
+      {{ ui.thumb(item, 'item-photo mb-3') }}
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <h1 class="h4 page-title mb-0">{{ item.item_name }}</h1>
+        {{ ui.status_badge(item.status) }}
+      </div>
+      <p class="text-muted">{{ item.description or 'No description.' }}</p>
+      <dl class="row small mb-0">
+        <dt class="col-5">Type</dt><dd class="col-7">{{ 'Lost item' if kind == 'lost' else 'Found item' }}</dd>
+        <dt class="col-5">Category</dt><dd class="col-7">{{ item.category_label }}
+          {% if kind == 'found' and item.ai_suggested_category %}<span class="badge text-bg-light" title="AI suggestion">AI: {{ CATEGORY_LABELS.get(item.ai_suggested_category) }}{% if item.ai_confidence %} {{ (item.ai_confidence * 100)|round|int }}%{% endif %}</span>{% endif %}</dd>
+        <dt class="col-5">Colour</dt><dd class="col-7">{{ (item.colour or '—')|title }}</dd>
+        {% if item.brand %}<dt class="col-5">Brand</dt><dd class="col-7">{{ item.brand }}</dd>{% endif %}
+        <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }}{% if item.location_detail %}<br><span class="text-muted">{{ item.location_detail }}</span>{% endif %}</dd>
+        <dt class="col-5">{{ 'Lost' if kind == 'lost' else 'Found' }} at</dt><dd class="col-7">{{ item.event_time|dt }}</dd>
+        {% if kind == 'lost' and item.identifying_marks %}<dt class="col-5">Private details</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.identifying_marks }}</dd>{% endif %}
+        {% if kind == 'found' %}
+          {% if item.handover_point %}<dt class="col-5">Item kept at</dt><dd class="col-7">{{ item.handover_point }}</dd>{% endif %}
+          <dt class="col-5">Verified</dt><dd class="col-7">{{ 'Yes, by admin' if item.is_verified else 'Not yet' }}</dd>
+        {% endif %}
+        <dt class="col-5">Reported</dt><dd class="col-7">{{ item.created_at|dt }}</dd>
+      </dl>
+      {% if kind == 'lost' and item.alert %}
+        <div class="alert {{ 'alert-danger' if item.alert.is_active else 'alert-secondary' }} small mt-3 mb-0">
+          <i class="bi bi-megaphone me-1"></i>Community alert {{ 'is live' if item.alert.is_active else 'is closed' }}: “{{ item.alert.message }}”
+        </div>
+      {% endif %}
+    </div>
+
+    {% if item.is_open %}
+    <div class="fi-card fi-card-body mt-3 d-grid gap-2">
+      <form method="post" action="{{ url_for('reports.rematch', kind=kind, item_id=item.id) }}">{{ ui.csrf() }}
+        <button class="btn btn-outline-primary w-100" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Search for matches again</button></form>
+      {% if kind == 'lost' %}
+        <form method="post" action="{{ url_for('reports.lost_recovered', item_id=item.id) }}" data-confirm="Mark this item as recovered?">{{ ui.csrf() }}
+          <button class="btn btn-success w-100" type="submit"><i class="bi bi-check2-circle me-1"></i>I got it back</button></form>
+      {% else %}
+        <form method="post" action="{{ url_for('reports.found_returned', item_id=item.id) }}" data-confirm="Mark this item as returned to its owner?">{{ ui.csrf() }}
+          <button class="btn btn-success w-100" type="submit"><i class="bi bi-check2-circle me-1"></i>Returned to owner</button></form>
+      {% endif %}
+      <form method="post" action="{{ url_for('reports.close_report', kind=kind, item_id=item.id) }}" data-confirm="Withdraw and close this report?">{{ ui.csrf() }}
+        <button class="btn btn-outline-secondary w-100" type="submit"><i class="bi bi-x-circle me-1"></i>Withdraw report</button></form>
+      {% if item.image_filename %}
+        <form method="post" action="{{ url_for('reports.delete_photo', kind=kind, item_id=item.id) }}" data-confirm="Remove the photo from this report?">{{ ui.csrf() }}
+          <button class="btn btn-link btn-sm text-danger w-100" type="submit">Remove photo</button></form>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    <div class="fi-card mb-4">
+      <div class="fi-card-header"><h2><i class="bi bi-intersect me-2 text-warning"></i>Possible matches</h2>
+        <span class="small text-muted">Scores are similarity estimates</span></div>
+      {% for m in matches %}{{ ui.match_row(m, current_user.id) }}{% else %}
+        <div class="empty-state"><i class="bi bi-hourglass-split"></i>
+          {% if item.is_open %}No matches yet. This report stays <strong>active</strong> — every new {{ 'found' if kind == 'lost' else 'lost' }} report is compared with it automatically and you'll be notified.
+          {% else %}No matches.{% endif %}
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if kind == 'lost' %}
+    <div class="fi-card">
+      <div class="fi-card-header"><h2><i class="bi bi-eye me-2"></i>Community sightings</h2></div>
+      {% for s in sightings %}
+        <div class="item-row">
+          <div class="item-thumb icon-amber" style="width:44px;height:44px;font-size:1.1rem"><i class="bi bi-eye"></i></div>
+          <div><div class="small">{{ s.note }}</div>
+            <div class="meta">{{ s.location.name if s.location else 'Campus' }} · {{ s.seen_at|dt }} · reported anonymously</div></div>
+        </div>
+      {% else %}{{ ui.empty('eye-slash', 'No sightings reported yet.') }}{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

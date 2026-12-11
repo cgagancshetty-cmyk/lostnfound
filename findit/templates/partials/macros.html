@@ -1,0 +1,84 @@
+{# Reusable UI components #}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro status_badge(status) -%}
+  <span class="status-badge status-{{ status }}">{{ Status.LABELS.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro level_badge(level) -%}
+  <span class="status-badge level-{{ level }}">
+    {{ {'high': 'High similarity', 'possible': 'Possible match', 'low': 'Low similarity'}[level] }}
+  </span>
+{%- endmacro %}
+
+{% macro score_ring(score, size='') -%}
+  {% set col = 'var(--fi-success)' if score >= 80 else ('var(--fi-amber)' if score >= 60 else '#94a3b8') %}
+  <div class="score-ring {{ size }}" style="--val: {{ score|round(0) }}; --col: {{ col }};" title="Similarity score">
+    <span>{{ score|round(0)|int }}%</span>
+  </div>
+{%- endmacro %}
+
+{% macro thumb(item, cls='item-thumb') -%}
+  {% if item.image_filename %}
+    <img src="{{ url_for('main.uploaded_file', filename=item.image_filename) }}" class="{{ cls }}" alt="Photo of {{ item.item_name }}" loading="lazy">
+  {% else %}
+    <div class="{{ cls }}"><i class="bi bi-image"></i></div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro form_field(field, help=None) -%}
+  <div class="mb-3">
+    {% if field.type == 'BooleanField' %}
+      <div class="form-check">
+        {{ field(class_='form-check-input') }}
+        {{ field.label(class_='form-check-label') }}
+      </div>
+    {% else %}
+      {{ field.label(class_='form-label') }}
+      {% set cls = 'form-select' if field.type == 'SelectField' else 'form-control' %}
+      {{ field(class_=cls ~ (' is-invalid' if field.errors else ''), **kwargs) }}
+    {% endif %}
+    {% if help %}<div class="form-text">{{ help }}</div>{% endif %}
+    {% for err in field.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+  </div>
+{%- endmacro %}
+
+{% macro report_row(item, url) -%}
+  <a class="item-row" href="{{ url }}">
+    {{ thumb(item) }}
+    <div class="flex-grow-1 min-w-0">
+      <div class="fw-semibold text-truncate">{{ item.item_name }}</div>
+      <div class="meta text-truncate"><i class="bi bi-tag me-1"></i>{{ item.category_label }} · <i class="bi bi-geo-alt me-1"></i>{{ item.location_name }} · {{ item.event_time|dt('%d %b') }}</div>
+    </div>
+    {{ status_badge(item.status) }}
+  </a>
+{%- endmacro %}
+
+{% macro match_row(m, viewer_id) -%}
+  {% set mine_lost = m.lost_item.user_id == viewer_id %}
+  <a class="item-row" href="{{ url_for('matches.detail', match_id=m.id) }}">
+    {{ score_ring(m.score) }}
+    <div class="flex-grow-1 min-w-0">
+      <div class="fw-semibold text-truncate">{{ m.lost_item.item_name }} <i class="bi bi-arrow-left-right mx-1 text-muted"></i> {{ m.found_item.item_name }}</div>
+      <div class="meta">{{ 'Your lost item' if mine_lost else 'Your found item' }} · {{ m.status_label }}</div>
+    </div>
+    {{ level_badge(m.level) }}
+  </a>
+{%- endmacro %}
+
+{% macro empty(icon, text) -%}
+  <div class="empty-state"><i class="bi bi-{{ icon }}"></i>{{ text }}</div>
+{%- endmacro %}
+
+{% macro pager(pagination, endpoint) -%}
+  {% if pagination.pages > 1 %}
+  <nav class="mt-3"><ul class="pagination pagination-sm justify-content-center">
+    {% for p in pagination.iter_pages() %}
+      {% if p %}
+        <li class="page-item {{ 'active' if p == pagination.page }}"><a class="page-link" href="{{ url_for(endpoint, page=p, **kwargs) }}">{{ p }}</a></li>
+      {% else %}<li class="page-item disabled"><span class="page-link">…</span></li>{% endif %}
+    {% endfor %}
+  </ul></nav>
+  {% endif %}
+{%- endmacro %}

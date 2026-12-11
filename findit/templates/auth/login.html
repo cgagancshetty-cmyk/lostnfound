@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}{{ 'Admin login' if admin else 'Log in' }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <div class="fi-card">
+      <div class="fi-card-body p-4">
+        <div class="text-center mb-4">
+          <div class="feature-icon {{ 'icon-slate' if admin else 'icon-indigo' }} mx-auto mb-2"><i class="bi bi-{{ 'shield-lock' if admin else 'person' }}"></i></div>
+          <h1 class="h4 page-title mb-1">{{ 'Administrator login' if admin else 'Welcome back' }}</h1>
+          <p class="text-muted small mb-0">{{ 'Restricted to campus lost & found staff.' if admin else 'Log in to report and track your items.' }}</p>
+        </div>
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+          {{ ui.form_field(form.email, autocomplete='email') }}
+          {{ ui.form_field(form.password, autocomplete='current-password') }}
+          {{ ui.form_field(form.remember) }}
+          <button class="btn btn-primary w-100" type="submit">Log in</button>
+        </form>
+        <div class="text-center small mt-3">
+          {% if admin %}
+            <a href="{{ url_for('auth.login') }}">Student login</a>
+          {% else %}
+            New here? <a href="{{ url_for('auth.register') }}">Create an account</a> · <a href="{{ url_for('auth.admin_login') }}">Admin login</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

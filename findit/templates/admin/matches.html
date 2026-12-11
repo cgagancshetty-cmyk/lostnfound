@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}All matches{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 page-title mb-0">All matches</h1>
+  <ul class="nav nav-pills">
+    {% for key, label in [('', 'All'), ('high', 'High'), ('possible', 'Possible'), ('low', 'Low')] %}
+      <li class="nav-item"><a class="nav-link {{ 'active' if level == key }}" href="{{ url_for('admin.matches', level=key) }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+<div class="fi-card table-responsive">
+  <table class="table align-middle mb-0">
+    <thead class="small text-muted"><tr><th>Score</th><th>Lost</th><th>Found</th><th>Components (T / I / C / Cat / L / Time)</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for m in pagination.items %}
+      <tr>
+        <td>{{ ui.level_badge(m.level) }}<div class="fw-bold">{{ m.score|round(1) }}%</div></td>
+        <td class="small"><a href="{{ url_for('admin.report_detail', kind='lost', item_id=m.lost_item_id) }}">#{{ m.lost_item_id }} {{ m.lost_item.item_name }}</a></td>
+        <td class="small"><a href="{{ url_for('admin.report_detail', kind='found', item_id=m.found_item_id) }}">#{{ m.found_item_id }} {{ m.found_item.item_name }}</a></td>
+        <td class="small text-muted">{% for v in m.component_scores().values() %}{{ v|pct }}{{ ' / ' if not loop.last }}{% endfor %}</td>
+        <td class="small">{{ m.status_label }}</td>
+        <td class="text-nowrap">
+          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('matches.detail', match_id=m.id) }}">View</a>
+          {% if m.status == MatchStatus.ACCEPTED %}
+            <form class="d-inline" method="post" action="{{ url_for('admin.close_match', match_id=m.id) }}" data-confirm="Close as recovered?">{{ ui.csrf() }}<input type="hidden" name="as" value="recovered">
+              <button class="btn btn-sm btn-success" type="submit">Close as recovered</button></form>
+          {% elif m.is_active %}
+            <form class="d-inline" method="post" action="{{ url_for('admin.close_match', match_id=m.id) }}" data-confirm="Dismiss this match?">{{ ui.csrf() }}
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Dismiss</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="6">{{ ui.empty('intersect', 'No matches stored yet.') }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{{ ui.pager(pagination, 'admin.matches', level=level) }}
+{% endblock %}

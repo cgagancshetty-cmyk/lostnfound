@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Potential matches{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 page-title mb-0">Potential matches</h1>
+    <p class="text-muted small mb-0">Found automatically by comparing descriptions, photos, colour, category, location and time.</p>
+  </div>
+  <ul class="nav nav-pills">
+    <li class="nav-item"><a class="nav-link {{ 'active' if show == 'active' }}" href="{{ url_for('matches.list_matches', show='active') }}">Open</a></li>
+    <li class="nav-item"><a class="nav-link {{ 'active' if show != 'active' }}" href="{{ url_for('matches.list_matches', show='all') }}">All</a></li>
+  </ul>
+</div>
+<div class="fi-card">
+  {% for m in matches %}{{ ui.match_row(m, current_user.id) }}{% else %}
+    {{ ui.empty('search', 'No matches yet. Lost reports stay active and are compared with every new found report.') }}{% endfor %}
+</div>
+<p class="small text-muted mt-3"><span class="status-badge level-high">High similarity</span> 80–100 ·
+  <span class="status-badge level-possible">Possible match</span> 60–79 (default thresholds). The score ranks similarity — it is not a probability, so always verify ownership.</p>
+{% endblock %}

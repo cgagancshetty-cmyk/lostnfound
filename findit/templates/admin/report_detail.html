@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}{{ kind|title }} report #{{ item.id }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ol class="breadcrumb small">
+  <li class="breadcrumb-item"><a href="{{ url_for('admin.reports', kind=kind) }}">Reports</a></li>
+  <li class="breadcrumb-item active">{{ kind|title }} #{{ item.id }}</li></ol></nav>
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="fi-card fi-card-body">
+      {{ ui.thumb(item, 'item-photo mb-3') }}
+      <div class="d-flex justify-content-between gap-2"><h1 class="h4 page-title">{{ item.item_name }}</h1>{{ ui.status_badge(item.status) }}</div>
+      <p class="text-muted small">{{ item.description }}</p>
+      <dl class="row small">
+        <dt class="col-5">Reporter</dt><dd class="col-7">{{ item.user.name }}<br><span class="text-muted">{{ item.user.email }}</span></dd>
+        <dt class="col-5">Category</dt><dd class="col-7">{{ item.category_label }}</dd>
+        <dt class="col-5">Colour / brand</dt><dd class="col-7">{{ item.colour or '—' }} / {{ item.brand or '—' }}</dd>
+        <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }} {{ item.location_detail or '' }}</dd>
+        <dt class="col-5">Date</dt><dd class="col-7">{{ item.event_time|dt }}</dd>
+        {% if kind == 'lost' %}<dt class="col-5">Private details</dt><dd class="col-7">{{ item.identifying_marks or '—' }}</dd>{% endif %}
+        {% if kind == 'found' %}
+          <dt class="col-5">AI suggestion</dt><dd class="col-7">{{ CATEGORY_LABELS.get(item.ai_suggested_category, '—') }}{% if item.ai_confidence %} ({{ (item.ai_confidence*100)|round|int }}%){% endif %}</dd>
+          <dt class="col-5">Kept at</dt><dd class="col-7">{{ item.handover_point or '—' }}</dd>
+          <dt class="col-5">Verified</dt><dd class="col-7">{{ 'Yes' if item.is_verified else 'No' }}</dd>
+        {% endif %}
+        <dt class="col-5">Search text</dt><dd class="col-7 text-muted">{{ item.search_text }}</dd>
+        <dt class="col-5">Embeddings</dt><dd class="col-7 text-muted">text: {{ item.text_embedding_model or 'TF-IDF (on the fly)' }}<br>image: {{ item.image_embedding_model or 'none' }}</dd>
+      </dl>
+      {% if item.needs_review %}<div class="alert alert-danger small"><i class="bi bi-flag me-1"></i>{{ item.review_reason }}</div>{% endif %}
+      <div class="d-flex flex-wrap gap-2">
+        {% macro action(name, label, cls, confirm=None) %}
+          <form method="post" action="{{ url_for('admin.report_action', kind=kind, item_id=item.id) }}" {% if confirm %}data-confirm="{{ confirm }}"{% endif %}>
+            {{ ui.csrf() }}<input type="hidden" name="action" value="{{ name }}">
+            <button class="btn btn-sm {{ cls }}" type="submit">{{ label }}</button></form>
+        {% endmacro %}
+        {% if kind == 'found' and not item.is_verified %}{{ action('verify', 'Verify', 'btn-success') }}{% endif %}
+        {% if item.needs_review %}{{ action('clear_flag', 'Clear flag', 'btn-outline-success') }}{% else %}{{ action('flag', 'Flag as suspicious', 'btn-outline-danger') }}{% endif %}
+        {% if item.is_open %}{{ action('close', 'Close report', 'btn-outline-secondary', 'Close this report?') }}{% else %}{{ action('reopen', 'Reopen', 'btn-outline-primary') }}{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="fi-card">
+      <div class="fi-card-header"><h2>All match records (including low similarity)</h2></div>
+      {% for m in matches %}{{ ui.match_row(m, item.user_id) }}{% else %}{{ ui.empty('search', 'No match records.') }}{% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

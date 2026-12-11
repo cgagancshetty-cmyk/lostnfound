@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Report a lost item{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <h1 class="h3 page-title mb-1">Report a lost item</h1>
+    <p class="text-muted mb-4">The more detail you give, the better the AI can match it. Your name and contact details are never shown publicly.</p>
+    <form method="post" enctype="multipart/form-data" novalidate class="fi-card fi-card-body">
+      {{ form.hidden_tag() }}
+      <div class="row g-4">
+        <div class="col-md-7">
+          {{ ui.form_field(form.item_name) }}
+          <div class="row">
+            <div class="col-sm-6">{{ ui.form_field(form.category) }}</div>
+            <div class="col-sm-6">{{ ui.form_field(form.colour) }}</div>
+          </div>
+          {{ ui.form_field(form.description) }}
+          {{ ui.form_field(form.brand) }}
+        </div>
+        <div class="col-md-5">
+          <label class="form-label" for="photo">Photo (optional)</label>
+          <div class="drop-zone mb-1" data-drop-zone="photo" data-max-mb="{{ config.MAX_UPLOAD_MB }}" tabindex="0" role="button" aria-label="Choose a photo">
+            <div class="drop-prompt"><i class="bi bi-camera fs-2 text-primary"></i><div class="small mt-1">Click or drop a photo<br><span class="text-muted">An older photo of the item also helps</span></div></div>
+            <img class="d-none img-fluid" alt="Preview">
+          </div>
+          {{ form.photo(class_='d-none', accept='image/jpeg,image/png,image/webp') }}
+          <div class="form-text mb-3">JPG, PNG or WEBP, max {{ config.MAX_UPLOAD_MB }} MB.</div>
+          {% for err in form.photo.errors %}<div class="invalid-feedback d-block mb-2">{{ err }}</div>{% endfor %}
+          {{ ui.form_field(form.location_id) }}
+          {{ ui.form_field(form.location_detail) }}
+          {{ ui.form_field(form.lost_at) }}
+        </div>
+      </div>
+      <div class="bg-primary-soft rounded-4 p-3 mb-3">
+        {{ ui.form_field(form.identifying_marks, help='Kept private. Used by the AI for matching and to check claims — never shown to finders or in alerts.') }}
+        {{ ui.form_field(form.post_alert, help='Shows an anonymous alert (item, place, date) so other students can keep an eye out.') }}
+      </div>
+      <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-send me-1"></i>Submit and search for matches</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

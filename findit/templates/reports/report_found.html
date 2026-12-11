@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Report a found item{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-9">
+    <h1 class="h3 page-title mb-1">Report a found item</h1>
+    <p class="text-muted mb-4">Just add a photo and where you found it — FindIT's AI suggests the rest. Thank you for helping!</p>
+    {% if alert %}
+      <div class="alert alert-warning"><i class="bi bi-megaphone me-1"></i>Responding to community alert: <strong>{{ alert.title }}</strong>. Your report will be matched automatically.</div>
+    {% endif %}
+    <form method="post" enctype="multipart/form-data" novalidate class="fi-card fi-card-body">
+      {{ form.hidden_tag() }}
+      <div class="row g-4">
+        <div class="col-md-6">
+          <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">1</span>Photo</h2>
+          <div class="drop-zone mb-1" data-drop-zone="photo" data-max-mb="{{ config.MAX_UPLOAD_MB }}" data-analyze-url="{{ url_for('reports.analyze_image') }}" tabindex="0" role="button" aria-label="Choose a photo">
+            <div class="drop-prompt"><i class="bi bi-camera fs-1 text-primary"></i><div class="mt-1">Click or drop a photo of the item</div><div class="small text-muted">AI will suggest category, colour and description</div></div>
+            <img class="d-none img-fluid" alt="Preview">
+          </div>
+          {{ form.photo(class_='d-none', accept='image/jpeg,image/png,image/webp', capture='environment') }}
+          {% for err in form.photo.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+          <div id="ai-suggestion" class="ai-suggest p-3 mt-3 small d-none" aria-live="polite"></div>
+        </div>
+        <div class="col-md-6">
+          <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">2</span>Where and when</h2>
+          {{ ui.form_field(form.location_id) }}
+          {{ ui.form_field(form.location_detail) }}
+          {{ ui.form_field(form.found_at) }}
+          {{ ui.form_field(form.handover_point) }}
+        </div>
+      </div>
+      <hr>
+      <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">3</span>Check the details <span class="text-muted fw-normal">(optional — filled in by AI when possible)</span></h2>
+      <div class="row">
+        <div class="col-sm-4">{{ ui.form_field(form.category) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.colour) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.item_name) }}</div>
+      </div>
+      <div class="row">
+        <div class="col-sm-8">{{ ui.form_field(form.description) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.brand) }}</div>
+      </div>
+      <p class="small text-muted"><i class="bi bi-info-circle me-1"></i>AI suggestions describe what the item looks like. They cannot identify who owns it — the owner proves ownership when they claim it.</p>
+      <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-send me-1"></i>Submit found report</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
