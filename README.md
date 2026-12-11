@@ -1,0 +1,329 @@
+# FindIT – AI-Powered Campus Lost and Found Recovery System
+
+FindIT is a web application for colleges. Students report lost or found belongings (ID cards, earphones, bottles,
+books, calculators, wallets, keys, bags, watches…), and a **local AI matching engine** pairs lost reports with found
+reports. It uses semantic text similarity, image similarity, colour, category, location and time, and explains
+every score.
+
+Built with Python · Flask · SQLite/SQLAlchemy · Sentence-Transformers · CLIP · scikit-learn · Bootstrap 5 · Chart.js.
+
+> Developed with the [ruflo](https://github.com/ruvnet/ruflo) **SPARC** workflow (Specification → Pseudocode →
+> Architecture → Refinement → Completion, with quality gates). The phase documents are in [`docs/sparc/`](docs/sparc/).
+
+| Match with explanation | Zero-effort found report |
+|---|---|
+| ![Match detail](docs/screenshots/06-match-detail.png) | ![Found report with AI suggestions](docs/screenshots/04-report-found-ai.png) |
+| **Student dashboard** | **Admin dashboard** |
+| ![Student dashboard](docs/screenshots/02-student-dashboard.png) | ![Admin dashboard](docs/screenshots/11-admin-dashboard.png) |
+
+---
+
+## 1. Problem statement
+
+Lost-and-found on most campuses means posting in WhatsApp groups or filling in long forms at the security office.
+Messages get buried, nobody connects "lost black earbuds near the canteen" with "found Bluetooth earphones at the
+juice corner", and phone numbers end up shared with strangers.
+
+## 2. Objectives
+
+1. Make reporting fast. A found item needs only a photo and a location.
+2. Automatically and continuously match lost and found reports with real AI models that run locally.
+3. Explain each match (score + reasons + photos side by side) so students can judge it.
+4. Keep lost reports active and visible to the community until the item is found.
+5. Protect privacy: no public contact details, private photos, an anonymous claim chat.
+6. Give administrators moderation tools and statistics.
+
+## 3. Features
+
+| Area | What you can do |
+|------|-----------------|
+| Students | Register/login · report lost items (optional photo, private identifying details) · report found items with **zero-effort AI suggestions** (category, colour, description from the photo) · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
+| AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
+| Safe handover | Claim with proof of ownership → finder accepts/rejects → in-app messages (owner/finder shown by role only) → owner confirms recovery |
+| Community | Anonymous alerts for unfound items (contact details stripped) · "I saw something" sightings without claiming · "I found it" pre-fills the found form · new found reports are matched against every open lost report |
+| Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations with map coordinates · matching weights/thresholds · re-run matching · activity log · AI model status |
+| Security | Werkzeug password hashing · CSRF on every form · role-based access · server-side validation · upload whitelist + content check + size limit + random names + EXIF stripping · permission-checked photo serving · open-redirect protection · secrets from `.env` |
+
+## 4. System architecture
+
+```
+Browser (Bootstrap 5, Chart.js, app.js)
+        │  HTTP (forms + one AJAX call for photo analysis)
+Flask blueprints: auth · main · reports · matches · community · admin
+        │
+Service layer: matching_service · lifecycle (claim workflow) · alerts · notifications · uploads · settings · queries
+        │                                    │
+SQLAlchemy models ── SQLite         AI layer (no Flask, no DB):
+(instance/findit.db)                  text_processing.py   Sentence-Transformers  → TF-IDF fallback
+                                      image_processing.py  CLIP (embeddings + zero-shot category) → handcrafted fallback
+                                      matching_engine.py   hybrid weighted score + explanations
+```
+
+Imports only point downwards, so the AI engine can be used and tested on its own (`scripts/demo_matching.py`).
+More detail: [docs/sparc/03-architecture.md](docs/sparc/03-architecture.md).
+
+### Project structure
+
+```
+config.py                 configuration (reads .env)
+run.py                    start the development server
+requirements.txt
+findit/
+  __init__.py             create_app() factory
+  models.py               database tables
+  forms.py                Flask-WTF forms (server-side validation)
+  decorators.py           admin_required / student_required
+  cli.py                  flask commands (init-db, create-admin, seed-demo, download-models, rematch)
+  seed.py                 creates tables + default campus locations
+  demo_data.py            demo users/reports with drawn photos
+  ai/                     text_processing.py · image_processing.py · matching_engine.py
+  services/               business logic
+  auth/ main/ reports/ matches/ community/ admin/    routes (blueprints)
+  templates/  static/     Jinja2 templates, CSS, JS, vendored Bootstrap/Chart.js (works offline)
+instance/                 findit.db and uploads/ (created automatically, not committed)
+tests/                    pytest suite
+scripts/demo_matching.py  run the engine on sample_data/ from the command line
+sample_data/              sample reports for the demo script
+docs/sparc/               SPARC phase documents
+```
+
+## 5. Technology stack
+
+| Layer | Technology |
+|-------|------------|
+| Frontend | HTML5, CSS3, JavaScript, Bootstrap 5.3, Bootstrap Icons, Chart.js 4 (all served locally) |
+| Backend | Python 3.10+, Flask 3, Flask-Login, Flask-WTF (CSRF), Werkzeug |
+| Database | SQLite + SQLAlchemy ORM (Flask-SQLAlchemy) |
+| AI/ML | sentence-transformers (`all-MiniLM-L6-v2`, `clip-ViT-B-32`), PyTorch (CPU), scikit-learn, NumPy, Pillow |
+| Testing | pytest, pytest-cov |
+
+## 6. Database schema
+
+| Table | Purpose | Important columns |
+|-------|---------|-------------------|
+| `users` | students & admins | `email` (unique), `password_hash`, `role`, `is_enabled` |
+| `campus_locations` | places on campus | `name` (unique), `zone`, `map_x`, `map_y` (metres) |
+| `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
+| `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id` |
+| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores, `reasons_json`, `status` (claim workflow), `claim_message` |
+| `match_messages` | owner↔finder chat | `match_id` FK, `sender_id` FK, `body` |
+| `notifications` | in-app notifications | `user_id` FK, `kind`, `title`, `message`, `link`, `is_read` |
+| `community_alerts` | anonymous alerts | `lost_item_id` FK (unique), `title`, `message`, `category`, `is_active` |
+| `sightings` | "I saw something" | `alert_id` FK, `reporter_id` FK, `location_id`, `seen_at`, `note` |
+| `system_settings` | admin-edited weights/thresholds | `key`, `value_json` |
+| `activity_logs` | admin activity feed | `user_id`, `action`, `details` |
+
+Every table has primary keys, foreign keys, `created_at` / `updated_at` timestamps where useful, and indexes on
+frequently filtered columns (status, category, dates, user ids, `(user_id, is_read)`).
+
+Report statuses: **Active**, **Potential Match**, **Under Verification**, **Recovered**, **Closed**.
+
+## 7. The AI matching algorithm
+
+When a report is saved, FindIT:
+
+1. Builds a **search text**: `"<colour> <name>. Category: <category>. Brand: <brand>. <description>. <private details>"`.
+2. Computes and caches a **text embedding** with Sentence-Transformers `all-MiniLM-L6-v2` (384 numbers).
+3. If there is a photo, computes and caches an **image embedding** with CLIP ViT-B/32 (512 numbers).
+4. Compares the report with every open report of the opposite type (never with the same user's reports).
+
+For each pair, six similarities between 0 and 1 are computed:
+
+| Component | How | Default weight |
+|-----------|-----|---------------:|
+| Text | cosine similarity of the text embeddings | 35 % |
+| Image | cosine similarity of the image embeddings | 30 % |
+| Colour | same colour 1 · same family (navy/blue, grey/silver…) 0.7 · multicolour 0.3 · else 0 | 10 % |
+| Category | same 1 · related (earphones/electronics…) 0.5 · else 0 | 10 % |
+| Location | same place 1 · linear decrease with distance to 0 at 600 m · same zone ≥ 0.5 | 10 % |
+| Time | found ≤ 2 days after loss 1 · linear decrease to 0 at 30 days · found > 24 h *before* loss 0 | 5 % |
+
+**Final score** = weighted average × 100, using **only the components that are available**:
+
+```
+score = 100 × Σ(weightᵢ × similarityᵢ) / Σ(weightᵢ)      for every available component i
+```
+
+Example: if one report has no photo, the image weight (30 %) is dropped and the others are scaled up
+(text becomes 35/70 = 50 %). Missing data neither helps nor hurts.
+
+Raw cosine values of unrelated items are not 0 (≈0.1–0.2 for MiniLM, ≈0.5 for CLIP), so each backend's values are
+linearly rescaled to 0–1 (`RESCALE` in `text_processing.py` / `image_processing.py`) to make percentages readable.
+
+| Score | Level | Action |
+|------:|-------|--------|
+| 80–100 | High similarity | owner **and** finder notified |
+| 60–79 | Possible match | owner notified |
+| < 60 | Low similarity | stored (≥ 40) for admins only |
+
+Each match stores human-readable reasons, e.g. *"Similar item descriptions. Same colour (black). Same category.
+Nearby reported locations (Canteen and Juice Corner, about 40 m apart)."*
+
+> ⚠️ The score is a **similarity ranking**, not a calibrated probability that two items are the same object.
+> Ownership is confirmed by the owner's proof in the claim workflow.
+
+**Zero-effort reporting:** CLIP compares the photo with sentences like "a photo of wireless earbuds in a charging
+case" (zero-shot classification) to suggest a category with a confidence. A Pillow-based routine removes the
+background and detects the main colour, and a template builds a description. The user can change everything.
+
+**Fallbacks** (used automatically if a model cannot be downloaded or loaded; shown on the admin dashboard):
+- Text → TF-IDF (word + character n-grams) with a small campus synonym list (earbuds = earphones = headphones…).
+- Image → handcrafted descriptor: colour histogram of the foreground + grid of edge-orientation histograms.
+  It compares appearance only and cannot recognise object types, so no category suggestion is made in this mode.
+
+### Model choice and trade-offs
+
+| Model | Size | Why |
+|-------|------|-----|
+| `sentence-transformers/all-MiniLM-L6-v2` | ~90 MB | fast on CPU, good for short descriptions |
+| `clip-ViT-B-32` | ~600 MB, ~1 GB RAM | one model gives image embeddings **and** category suggestions |
+
+On a low-memory laptop set `FINDIT_IMAGE_MODEL=none`. Matching still works with the lightweight image features,
+but photos are compared less accurately and categories are not suggested.
+
+## 8. Installation (Windows, macOS, Linux)
+
+Requirements: **Python 3.10 – 3.13**, ~2 GB free disk space for the AI models, internet the first time.
+
+```bash
+git clone <your-repo-url> findit
+cd findit
+python -m venv venv
+```
+
+Activate the virtual environment. On Windows (PowerShell):
+
+```bash
+venv\Scripts\activate
+```
+
+On macOS/Linux:
+
+```bash
+source venv/bin/activate
+```
+
+Install the dependencies (this also installs the CPU version of PyTorch):
+
+```bash
+pip install -r requirements.txt
+```
+
+## 9. Environment setup
+
+Copy the example file and edit it:
+
+```bash
+copy .env.example .env
+```
+
+(`cp .env.example .env` on macOS/Linux.) Then set at least `SECRET_KEY`. Generate one with:
+
+```bash
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `SECRET_KEY` | dev value | signs sessions and CSRF tokens. **Change it.** |
+| `DATABASE_URL` | `sqlite:///findit.db` | stored in `instance/` |
+| `ALLOWED_EMAIL_DOMAIN` | empty | e.g. `college.edu` to restrict registration |
+| `FINDIT_TEXT_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | text model |
+| `FINDIT_IMAGE_MODEL` | `clip-ViT-B-32` | image model, or `none` |
+| `FINDIT_DISABLE_MODELS` | `0` | `1` = never load pretrained models |
+| `MAX_UPLOAD_MB` | `5` | photo size limit |
+
+Download the AI models once (optional; otherwise this happens on first use):
+
+```bash
+flask download-models
+```
+
+## 10. Running the application
+
+```bash
+flask init-db
+flask seed-demo
+python run.py
+```
+
+Open **http://127.0.0.1:5000**. `seed-demo` is optional: it creates demo accounts and reports.
+
+| Demo account | Password |
+|--------------|----------|
+| `aarav@college.edu`, `priya@college.edu`, `rahul@college.edu` (students) | `Student123` |
+| `admin@college.edu` (admin, log in at `/admin/login`) | `Admin12345` |
+
+Other commands: `flask rematch` (re-run matching for all open reports), `flask reset-db` (delete everything).
+
+## 11. Creating an admin account
+
+```bash
+flask create-admin
+```
+
+You will be asked for the e-mail, name and password (min. 8 characters with letters and numbers). An existing
+student account with that e-mail is promoted to admin. Admins log in at **/admin/login**.
+
+## 12. Testing the AI matching engine
+
+Run the whole test suite (in-memory database, works offline in fallback mode):
+
+```bash
+python -m pytest
+```
+
+With a coverage report:
+
+```bash
+python -m pytest --cov=findit --cov-report=term-missing
+```
+
+Run only the engine tests:
+
+```bash
+python -m pytest tests/test_matching_engine.py -v
+```
+
+See the engine's scores and explanations for the sample reports in `sample_data/sample_reports.json`:
+
+```bash
+python scripts/demo_matching.py
+```
+
+Add `--fallback` to compare with the non-pretrained backends. `tests/test_model_paths.py::test_real_models_if_available`
+runs the real Sentence-Transformer when it is downloaded (it is skipped otherwise).
+
+| Test file | Covers |
+|-----------|--------|
+| `test_auth.py` | registration, login, admin login, disabled users, admin route protection, CSRF, open redirect, `create-admin` |
+| `test_reports.py` | lost/found reporting, photo upload validation, colour detection, AI analysis endpoint, privacy of reports and photos, community alert creation |
+| `test_matching_engine.py` | text similarity, image similarity, missing images, different descriptions, each component, weights/thresholds, duplicate scoring, model-load fallback |
+| `test_workflows.py` | automatic matching, notifications, duplicate-match prevention, claim → recovery, rejection, sightings, duplicate flagging, admin tools |
+| `test_model_paths.py` | CLIP zero-shot category suggestion (fake model), zero-effort found report, demo seeding, real model (if available) |
+
+## 13. Known limitations
+
+- Scores are heuristic similarity scores, not probabilities; thresholds may need tuning for your campus.
+- Photos only show what an item looks like. Two identical black earbud cases look the same to the AI, so
+  ownership must be proven in the claim step. Serial numbers and ownership cannot be read from ordinary photos.
+- The handcrafted image fallback is fooled by objects of similar colour and shape, and suggests no categories.
+- Location similarity uses approximate coordinates that an admin enters; it is not GPS.
+- Matching runs synchronously when a report is submitted: fine for thousands of reports, not for very large scale.
+- No e-mail/SMS notifications (in-app only) and no database migrations (reset the DB after changing models).
+- The first photo analysis after starting the server is slow while the model loads (5–30 s).
+
+## 14. Future enhancements
+
+- E-mail / push notifications and a weekly digest of community alerts.
+- Interactive campus map for picking locations.
+- OCR to read printed names on ID cards (with consent) for faster ID-card returns.
+- Learn weights from confirmed recoveries (logistic regression on component scores).
+- A vector index (e.g. FAISS) for very large deployments; background job queue for matching.
+- Handover QR codes for the security office; Alembic migrations; a multilingual text model.
+
+## 15. Development workflow (ruflo / SPARC)
+
+The repository was initialised with `npx ruflo@latest init --minimal`: `.claude/`, `.claude-flow/`, `.mcp.json`
+and `CLAUDE.md`. New features follow the SPARC phases with quality gates; see `CLAUDE.md` and `docs/sparc/`.
+Using ruflo is optional; the app itself does not depend on it.

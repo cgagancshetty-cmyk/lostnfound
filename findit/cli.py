@@ -1,0 +1,78 @@
+"""Command-line helpers, run with ``flask <command>`` (or ``python manage.py``).
+
+    flask init-db          create tables and default campus locations
+    flask reset-db         DELETE everything and start again
+    flask create-admin     create an administrator account
+    flask seed-demo        add demo students and reports (with photos)
+    flask download-models  download/cache the AI models in advance
+    flask rematch          re-run the AI matching for all open reports
+"""
+import getpass
+
+import click
+
+from .extensions import db
+
+
+def register_cli(app):
+    @app.cli.command("init-db")
+    def init_db():
+        """Create all tables and default campus locations."""
+        from .seed import ensure_database
+        ensure_database()
+        click.echo("Database initialised.")
+
+    @app.cli.command("reset-db")
+    @click.confirmation_option(prompt="This deletes ALL data. Continue?")
+    def reset_db():
+        """Drop and recreate all tables."""
+        from .seed import ensure_database
+        db.drop_all()
+        ensure_database()
+        click.echo("Database reset.")
+
+    @app.cli.command("create-admin")
+    @click.option("--email", prompt="Admin e-mail")
+    @click.option("--name", prompt="Admin name", default="Administrator")
+    @click.option("--password", default=None, help="Leave empty to be prompted (recommended).")
+    def create_admin(email, name, password):
+        """Create (or promote) an administrator account."""
+        from .models import User
+        email = email.strip().lower()
+        if not password:
+            password = getpass.getpass("Password (min 8 chars, letters + numbers): ")
+        if len(password) < 8 or not any(c.isdigit() for c in password) or not any(c.isalpha() for c in password):
+            raise click.ClickException("Password must have at least 8 characters with letters and numbers.")
+        user = User.query.filter_by(email=email).first()
+        if user:
+            user.role = "admin"
+            user.set_password(password)
+            click.echo(f"Existing user {email} promoted to admin.")
+        else:
+            user = User(name=name, email=email, role="admin")
+            user.set_password(password)
+            db.session.add(user)
+            click.echo(f"Admin {email} created.")
+        db.session.commit()
+
+    @app.cli.command("seed-demo")
+    def seed_demo_cmd():
+        """Add demo users, reports and photos to try the matching engine."""
+        from .demo_data import seed_demo
+        seed_demo()
+
+    @app.cli.command("download-models")
+    def download_models():
+        """Download and cache the pretrained AI models (needs internet once)."""
+        from .ai import image_processing, text_processing
+        t = text_processing.get_text_encoder()
+        click.echo(f"Text model : {t.backend_label}" + (f"  [error: {t.load_error}]" if t.load_error else ""))
+        i = image_processing.get_image_encoder()
+        click.echo(f"Image model: {i.backend_label}" + (f"  [error: {i.load_error}]" if i.load_error else ""))
+
+    @app.cli.command("rematch")
+    def rematch():
+        """Re-run AI matching for every open report."""
+        from .services.matching_service import rematch_all
+        n = rematch_all()
+        click.echo(f"Matching finished: {n} match records created/updated.")

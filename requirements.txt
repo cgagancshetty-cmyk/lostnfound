@@ -1,0 +1,20 @@
+# --- Web application ---
+Flask>=3.0,<4
+Flask-SQLAlchemy>=3.1,<4
+Flask-Login>=0.6,<1
+Flask-WTF>=1.2,<2
+WTForms>=3.1,<3.4
+email-validator>=2.0
+python-dotenv>=1.0
+Werkzeug>=3.0
+
+# --- AI / ML ---
+numpy>=1.26
+scikit-learn>=1.3
+Pillow>=10.0
+# sentence-transformers pulls in PyTorch (CPU build on Windows by default).
+# It provides both the text model (all-MiniLM-L6-v2) and the image model (CLIP ViT-B/32).
+sentence-transformers>=2.7
+
+# --- Testing ---
+pytest>=7.4
