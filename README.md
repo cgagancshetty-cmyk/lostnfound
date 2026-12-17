@@ -37,7 +37,7 @@ juice corner", and phone numbers end up shared with strangers.
 
 | Area | What you can do |
 |------|-----------------|
-| Students | Register/login · report lost items (optional photo, private identifying details) · report found items with **zero-effort AI suggestions** (category, colour, description from the photo) · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
+| Students | Register/login · report lost **and** found items with **zero-effort AI suggestions**: just a photo, place and time; the AI fills in category, colour, material, type, lid/strap, shape and a description (all editable, description optional) · big phone photos are shrunk in the browser before upload · private identifying details · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
 | AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components, plus **text read from the photo** (names and roll numbers on ID cards, brands) · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
 | Proof of ownership | Found items keep **hidden details** that possible owners never see: a keychain character, car logo or tag colour that CLIP sees on the photo, the text read on it, and a private note from the finder. Photo, name and description stay **locked** until the claimant describes a hidden detail correctly (3 attempts, one guess per kind of detail, 10 wrong attempts per day). Names and numbers on found photos are **blurred** for everyone except the finder and admins |
 | Smart search | "airpods", "purse", "car key" → FindIT understands the meaning, picks the category and lists found items showing only category, place and date. "This might be mine" asks for a description first |
@@ -188,10 +188,23 @@ recognition.
 Measured on photos of two ID cards found in the Seminar Hall: Priya's own card scored **90.7 % (high)**, another
 student's card **57.3 % (low)**. Each photo took about 2 seconds to read on a CPU.
 
-**Zero-effort reporting:** CLIP compares the photo with sentences like "a photo of wireless earbuds in a charging
-case" (zero-shot classification) to suggest a category with a confidence. A Pillow-based routine removes the
-background and detects the main colour, and a template builds a description. If CLIP is unsure but the photo's text
-looks like an ID card ("student", "identity", "roll"…), ID Card is suggested. The user can change everything.
+**Zero-effort reporting (lost and found):** a photo is enough. `ai/attributes.py` and the analysis in
+`reports/routes.py` work out:
+
+| What | How | Measured |
+|------|-----|----------|
+| Category | CLIP zero-shot: "a photo of wireless earbuds in a charging case", … | see §12 |
+| Colour | CLIP ("a photo of a black water bottle", …) when ≥ 50 % sure, otherwise counting pixels after removing the background | real bottle photos: pixels alone right 1/10 (shading turns black into grey, white into silver); CLIP right every time it was ≥ 50 % sure |
+| Material, type, lid, strap, frame… | CLIP zero-shot per group of options (stainless steel / plastic; backpack / sling bag / …; analog / digital / smartwatch; screw cap / flip-top / straw lid…), kept only if ≥ 60 % sure | wallets (leather bifold), metal straps and lids were right; below 60 % answers were often wrong, so they are dropped |
+| Shape of bottles | NumPy, no model: the object's outline (pixels that differ from the background) → tall and slim if ≥ 2.5× taller than wide, short and wide if ≤ 1.6×; nothing if the outline is messy | right on every bottle photo with a clean outline; CLIP's own "tall/short" guesses were often wrong, so they are not used |
+| Text on it | EasyOCR (see above) | |
+
+A template turns this into e.g. *"Black stainless steel water bottle, tall and slim, with a screw cap."* The name
+becomes the type when known ("Backpack" rather than "Bag"). If CLIP is unsure but the photo's text looks like an ID
+card ("student", "identity", "roll"…), ID Card is suggested. The student can change everything, and their own words
+always win. **Size cannot be measured from a photo** (no scale: a small bottle close up looks like a big one far
+away), so the form asks the student to add it to the description if it matters. Without a photo the student must
+choose a category and give a name and a short description.
 
 **Fallbacks** (used automatically if a model cannot be downloaded or loaded; shown on the admin dashboard):
 - Text → TF-IDF (word + character n-grams) with a small campus synonym list (earbuds = earphones = headphones…).
@@ -419,6 +432,8 @@ example, the code path of a submission, likely questions with answers, and a fiv
   Venom at 60–75 %. A wrong detail can make a real owner fail; the finder still decides after 3 attempts.
 - Someone who guesses a popular detail ("Spider-Man keychain") on many items can occasionally be verified by luck.
   The daily limit and the finder's final decision are the safety net.
+- Photo attributes describe what an item looks like and can be wrong (e.g. a fitness band called a smartwatch,
+  clear plastic that looks like glass, which is why glass is not offered); the student checks them before saving.
 - Only found-item photos are blurred; a lost-item photo the owner uploads is shown to matched finders as it is.
 - Hugging Face limits anonymous downloads per IP address; on a shared college network, `flask download-models` may
   be throttled (setting an `HF_TOKEN` from a free Hugging Face account avoids this).
