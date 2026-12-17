@@ -139,3 +139,9 @@ footer { color: var(--fi-muted); font-size: .85rem; }
 .item-row > .status-badge, .item-row > .score-ring, .item-row > .item-thumb { flex-shrink: 0; }
 
 .chart-box { position: relative; height: 260px; }
+
+/* Safe handover code shown to the owner */
+.handover-code { border: 2px dashed var(--bs-success, #198754); border-radius: 1rem; padding: .9rem 1rem; text-align: center; }
+.handover-code .code { font-size: 2.4rem; font-weight: 800; letter-spacing: .5rem; font-variant-numeric: tabular-nums; }
+.drop-zone-sm { min-height: 110px; padding: .75rem; }
+.drop-zone-sm img { max-height: 140px; }

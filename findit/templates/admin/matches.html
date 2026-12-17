@@ -10,6 +10,19 @@
     {% endfor %}
   </ul>
 </div>
+<div class="fi-card fi-card-body mb-3">
+  <h2 class="h6 fw-bold mb-1"><i class="bi bi-shield-check me-1"></i>Handover desk</h2>
+  <p class="small text-muted mb-2">The owner shows their match number and 4-digit code on their phone. Check it here before
+    giving the item back.</p>
+  <form method="post" action="{{ url_for('admin.handover_desk') }}" class="row g-2 align-items-end">
+    {{ desk_form.hidden_tag() }}
+    <div class="col-6 col-md-3"><label class="form-label small" for="match_number">Match number</label>
+      {{ desk_form.match_number(class_='form-control', min=1) }}</div>
+    <div class="col-6 col-md-3"><label class="form-label small" for="code">Code</label>
+      {{ desk_form.code(class_='form-control') }}</div>
+    <div class="col-12 col-md-3"><button class="btn btn-success w-100" type="submit">Check code &amp; hand over</button></div>
+  </form>
+</div>
 <div class="fi-card table-responsive">
   <table class="table align-middle mb-0">
     <thead class="small text-muted"><tr><th>Score</th><th>Lost</th><th>Found</th><th>Components (T / I / C / Cat / L / Time)</th><th>Status</th><th></th></tr></thead>

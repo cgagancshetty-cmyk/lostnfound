@@ -6,9 +6,14 @@ Claim workflow (safe contact — no phone numbers or e-mails are shared):
     2. Finder accepts (and suggests a handover place) or rejects.
                                                   match: -> accepted / rejected
     3. Owner and finder chat in the match thread to arrange the handover.
-    4. Owner confirms recovery.                   match: -> completed,
-                                                  lost + found: -> recovered
+       On accept the owner gets a one-time 4-digit handover code.
+    4. At the handover the finder (or the security desk / an admin) enters the
+       owner's code -> match: completed, lost + found: recovered.
+       (The owner can also confirm recovery themselves.)
 """
+import hmac
+import secrets
+
 from ..extensions import db
 from ..models import FoundItem, LostItem, Match, MatchStatus, Status, local_now
 from .alerts import deactivate_alert
@@ -50,7 +55,7 @@ def mark_lost_recovered(lost: LostItem, match: Match = None):
         found.closed_at = local_now()
         _dismiss_other_matches(found, keep_match_id=match.id)
         notify(found.user_id, "Item returned to its owner",
-               f"The owner confirmed they recovered '{lost.item_name}'. Thank you for helping!",
+               f"'{lost.item_name}' is now marked as back with its owner. Thank you for helping!",
                f"/matches/{match.id}", kind="recovered")
     _dismiss_other_matches(lost, keep_match_id=match.id if match else None)
     log_activity("item_recovered", f"Lost #{lost.id} recovered" + (f" via match #{match.id}" if match else ""),
@@ -81,9 +86,11 @@ def request_claim(match: Match, owner, proof_message):
 def respond_to_claim(match: Match, finder, accept: bool, note=""):
     if accept:
         match.status = MatchStatus.ACCEPTED
+        new_handover_code(match)
+        # the code itself is only shown on the owner's match page, never in a notification
         notify(match.lost_item.user_id, "Your claim was accepted",
                f"The finder accepted your claim for '{match.lost_item.item_name}'. "
-               "Use the match page to arrange the handover, then confirm recovery.",
+               "Open the match page to see your handover code and arrange the handover.",
                f"/matches/{match.id}", kind="claim")
     else:
         match.status = MatchStatus.REJECTED
@@ -95,6 +102,66 @@ def respond_to_claim(match: Match, finder, accept: bool, note=""):
         refresh_status(match.lost_item)
         refresh_status(match.found_item)
     log_activity("claim_" + ("accepted" if accept else "rejected"), f"Match #{match.id}", finder.id)
+
+
+# ---------------------------------------------------------------------------
+# Safe handover code
+# ---------------------------------------------------------------------------
+HANDOVER_MAX_ATTEMPTS = 5      # wrong codes before the owner must create a new one
+
+
+def new_handover_code(match: Match):
+    """A fresh random 4-digit code (0000-9999) for the owner to show at the handover."""
+    match.handover_code = f"{secrets.randbelow(10000):04d}"
+    match.handover_attempts = 0
+
+
+def handover_locked(match: Match):
+    return (match.handover_attempts or 0) >= HANDOVER_MAX_ATTEMPTS
+
+
+def hand_over(match: Match, user, code: str):
+    """The finder or an admin checks the owner's code before giving the item back.
+    Returns "done", "wrong", "locked" or "not_accepted"."""
+    if match.status != MatchStatus.ACCEPTED:
+        return "not_accepted"
+    if handover_locked(match):
+        return "locked"
+    code = (code or "").strip()
+    if not match.handover_code or not hmac.compare_digest(code.encode(), match.handover_code.encode()):
+        match.handover_attempts = (match.handover_attempts or 0) + 1
+        log_activity("handover_code_wrong", f"Match #{match.id}", user.id)
+        if handover_locked(match):
+            notify(match.lost_item.user_id, "Handover code locked",
+                   "The handover code was entered wrongly too many times. "
+                   "Open the match page to create a new code.", f"/matches/{match.id}", kind="claim")
+        return "locked" if handover_locked(match) else "wrong"
+    match.handed_over_at = local_now()
+    match.handed_over_by_id = user.id
+    match.handover_code = None             # one-time: cannot be reused
+    mark_lost_recovered(match.lost_item, match)
+    notify(match.lost_item.user_id, "Item handed over",
+           f"Your handover code was checked and '{match.lost_item.item_name}' was handed over to you.",
+           f"/matches/{match.id}", kind="recovered")
+    log_activity("item_handed_over", f"Match #{match.id} (code checked)", user.id)
+    return "done"
+
+
+HANDOVER_MESSAGES = {
+    "done": ("Code correct: the item is marked as handed over to its owner.", "success"),
+    "wrong": ("That code is not correct. Do not hand the item over yet.", "danger"),
+    "locked": ("Too many wrong codes. The owner has to create a new code on their match page.", "danger"),
+    "not_accepted": ("There is no accepted claim waiting for a handover on this match.", "warning"),
+}
+
+
+def handover_message(result, match):
+    """(text, flash category) for the result of hand_over()."""
+    text, category = HANDOVER_MESSAGES[result]
+    if result == "wrong":
+        left = HANDOVER_MAX_ATTEMPTS - match.handover_attempts
+        text += f" {left} attempt{'s' if left != 1 else ''} left."
+    return text, category
 
 
 def dismiss_match(match: Match, user):

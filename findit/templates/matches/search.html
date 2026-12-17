@@ -10,22 +10,46 @@
 <form method="get" class="fi-card fi-card-body mb-3" role="search">
   <div class="input-group">
     <span class="input-group-text"><i class="bi bi-search"></i></span>
-    <input type="search" name="q" value="{{ query }}" maxlength="100" class="form-control" placeholder="What did you lose?" aria-label="What did you lose?" autofocus>
+    <input type="search" name="q" value="{{ query }}" maxlength="100" class="form-control" placeholder="What did you lose?" aria-label="What did you lose?" {{ 'autofocus' if not by_photo }}>
     <button class="btn btn-primary" type="submit">Search</button>
   </div>
 </form>
 
-{% if query %}
+<form method="post" enctype="multipart/form-data" class="fi-card fi-card-body mb-3">
+  {{ form.hidden_tag() }}
+  <h2 class="h6 fw-bold mb-1"><i class="bi bi-camera me-1"></i>Search with a photo of your item</h2>
+  <p class="small text-muted mb-2">Have an older photo of what you lost? FindIT compares it with the photos of found items
+    and puts the most similar first. Your photo is not saved, and you still won't see the found photos until you prove
+    the item is yours.</p>
+  <div class="row g-2 align-items-stretch">
+    <div class="col-md-5">
+      <div class="drop-zone drop-zone-sm" data-drop-zone="photo" data-max-mb="{{ config.MAX_UPLOAD_MB }}" tabindex="0" role="button" aria-label="Choose a photo of your item">
+        <div class="drop-prompt"><i class="bi bi-image fs-3 text-primary"></i><div class="small">Click or drop a photo</div></div>
+        <img class="d-none img-fluid" alt="Preview">
+      </div>
+      {{ form.photo(class_='d-none', accept='image/jpeg,image/png,image/webp') }}
+    </div>
+    <div class="col-md-7 d-flex flex-column gap-2">
+      {{ form.q(class_='form-control', placeholder='Optional: what is it? e.g. water bottle', maxlength=100, **{'aria-label': 'What is it? (optional)'}) }}
+      <button class="btn btn-primary mt-auto" type="submit"><i class="bi bi-images me-1"></i>Find similar found items</button>
+    </div>
+  </div>
+</form>
+
+{% if searched %}
   {% if categories %}
     <p class="small text-muted mb-2">Showing found items in:
       {% for c in categories %}<span class="badge text-bg-light border me-1">{{ CATEGORY_LABELS[c] }}</span>{% endfor %}</p>
+  {% elif by_photo %}
+    <p class="small text-muted mb-2">All open found items with a photo were compared, most similar first. Add what the item is to narrow the search.</p>
   {% endif %}
   <div class="fi-card">
-    {% for f in items %}
+    {% for f, label in results %}
       <a class="item-row" href="{{ url_for('matches.claim_from_search', item_id=f.id) }}">
         <div class="item-thumb"><i class="bi bi-lock"></i></div>
         <div class="flex-grow-1 min-w-0">
-          <div class="fw-semibold text-truncate">Found {{ f.category_label }}</div>
+          <div class="fw-semibold text-truncate">Found {{ f.category_label }}
+            {% if label %}<span class="badge {{ 'text-bg-warning' if label == 'Looks very similar' else 'text-bg-light border' }} ms-1">{{ label }}</span>{% endif %}</div>
           <div class="meta text-truncate"><i class="bi bi-geo-alt me-1"></i>{{ f.location_name }} · {{ f.found_at|dt('%d %b %Y') }}</div>
         </div>
         <span class="btn btn-sm btn-outline-primary">This might be mine</span>
@@ -35,6 +59,7 @@
     {% endfor %}
   </div>
   <p class="small text-muted mt-3"><i class="bi bi-shield-lock me-1"></i>Photos and descriptions are hidden. To see one, describe
-    your item: FindIT checks your description against details only the owner would know.</p>
+    your item: FindIT checks your description against details only the owner would know.
+    {% if by_photo %}“Looks similar” only means the photos look alike: many items look the same.{% endif %}</p>
 {% endif %}
 {% endblock %}

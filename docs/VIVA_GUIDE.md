@@ -185,6 +185,19 @@ shape first, and it called tall bottles "short and wide", so we measured instead
 No, and it doesn't pretend to. A photo has no scale: a 500 ml bottle close to the camera looks like a 1 litre bottle
 further away. The student adds the size in the description if it matters.
 
+**Q: How does search by photo work, and can't someone use it to see the found photos?**
+The student's photo becomes a CLIP vector and is compared (cosine similarity) with the stored vector of each open
+found photo, exactly as in matching. The list is sorted by similarity, but it only shows category, place, date and
+"Looks similar / Looks very similar". The found photos stay locked until the student passes the hidden-details check,
+and their own photo is never saved. We don't filter by CLIP's category guess, because a wrong guess (car key →
+"electronic accessory") would hide the right item.
+
+**Q: Why a 4-digit handover code? Can't it be guessed?**
+It protects one moment: handing the item to a person standing in front of you. The person collecting it has 5 tries
+out of 10,000 codes (0.05 %), then it locks and only the real owner, who is logged in, can make a new one. It is made
+with `secrets` (not `random`), compared with `hmac.compare_digest`, works once, and never appears in a notification,
+so someone reading the owner's notifications doesn't get it. The match records who checked it and when.
+
 **Q: How would it scale?**
 Matching is O(n) per new report with cached vectors, which is fine for thousands of reports. For a big university
 you would use a vector index (e.g. FAISS) and a background job queue.
@@ -200,7 +213,9 @@ be created separately for each table, and `@declared_attr` does that.
    colour and description. Pick the Library and submit. "Your report matches 1 lost-item report."
 3. Back as Priya: open the notification, then the match page. Point at the score and the reasons. The found photo is
    locked: she describes the bottle, the claim goes to Rahul (bottles without hidden details are checked by the finder).
-4. Rahul accepts → the photo unlocks for Priya → chat → Priya clicks *I received my item*.
+4. Rahul accepts → the photo unlocks for Priya and she sees a **4-digit handover code** → chat → Rahul types her code
+   on his match page ("Check code") → the case closes as recovered, recording that the finder checked the code.
+   (Or show the admin *Handover desk* on *Admin → Matches*: match number + code.)
 5. Log in as admin: dashboard charts, the AI engine status card (shows the pretrained models and OCR), Settings weights.
 6. Optional, OCR: print or neatly write a card "STUDENT IDENTITY CARD · Name: PRIYA NAIR · Roll No: 23CS112". Log in
    as `rahul@college.edu`, report it found at the Seminar Hall with a photo of it. The form shows the text it read.
@@ -209,5 +224,8 @@ be created separately for each table, and `@declared_attr` does that.
 7. Proof of ownership: as Rahul, report keys found with a photo of keys that have a cartoon keychain. His report
    shows the hidden detail CLIP saw. As Aarav, use **Search** → "car keys" → *This might be mine*: "keys with a
    Batman keychain" is refused; as Priya, "keys with a Spider-Man keychain" unlocks the photo.
+
+8. Search by photo: as Aarav, *Search* → upload any photo of keys → the found keys come first, labelled
+   "Looks very similar", with no photo shown.
 
 Before the demo, run `python scripts/photo_similarity.py <folder>` on your own photos to check the scores.

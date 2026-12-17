@@ -8,7 +8,7 @@ from flask_wtf.file import FileAllowed, FileField
 from wtforms import (BooleanField, DateTimeLocalField, FloatField, IntegerField, PasswordField,
                      SelectField, StringField, SubmitField, TextAreaField)
 from wtforms.validators import (DataRequired, Email, EqualTo, InputRequired, Length, NumberRange,
-                                Optional, ValidationError)
+                                Optional, Regexp, ValidationError)
 
 from .models import CATEGORIES, COLOURS, User
 
@@ -141,6 +141,19 @@ class ClaimForm(FlaskForm):
                           render_kw={"rows": 3, "placeholder": "What is attached to it or printed on it? Keychain, "
                                                                "stickers, logo, tag colour, a name or number written on it…"})
     submit = SubmitField("Send claim request")
+
+
+class HandoverForm(FlaskForm):
+    """The finder or the security desk types the owner's 4-digit code."""
+    match_number = IntegerField("Match number", validators=[Optional(), NumberRange(min=1)])
+    code = StringField("Owner's handover code", validators=[DataRequired(), Regexp(r"^\d{4}$", message="Enter the 4 digits.")],
+                       render_kw={"inputmode": "numeric", "maxlength": 4, "autocomplete": "off", "placeholder": "4 digits"})
+
+
+class PhotoSearchForm(FlaskForm):
+    """Search found items with a photo of your own item (the photo is not stored)."""
+    q = StringField("What did you lose?", validators=[Optional(), Length(max=100)])
+    photo = FileField("Photo of your item", validators=[FileAllowed(IMAGE_TYPES, "Images only (jpg, png, webp).")])
 
 
 class MessageForm(FlaskForm):

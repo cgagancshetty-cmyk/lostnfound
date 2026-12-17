@@ -6,6 +6,7 @@
 * auto_check()         checks the owner's lost report once, for free
 * claim_found_item()   claim from search: verify, create the match, tell the finder
 * search_found_items() "airpods" -> earphones category -> open found items
+* search_by_photo()    ranks open found items by how similar their photos look
 
 Possible owners never see the photo, name, description, colour or brand of a
 found item until they have described a hidden detail correctly, or the finder
@@ -13,7 +14,7 @@ has accepted their claim. Search results show only category, place and date.
 """
 from datetime import datetime
 
-from ..ai import text_processing, visual_details
+from ..ai import image_processing, text_processing, visual_details
 from ..extensions import db
 from ..models import (CATEGORIES, CATEGORY_LABELS, ActivityLog, CommunityAlert, FoundItem, LostItem, Match,
                       MatchStatus, OwnershipCheck, Status)
@@ -235,3 +236,49 @@ def search_found_items(query, user):
                                     FoundItem.user_id != user.id)
              .order_by(FoundItem.found_at.desc()).limit(50).all())
     return categories, items
+
+
+# ---------------------------------------------------------------------------
+# Search by photo
+# ---------------------------------------------------------------------------
+PHOTO_VERY_SIMILAR = 0.70      # rescaled photo similarity (same scale as the matching engine)
+PHOTO_SIMILAR = 0.40
+
+
+def photo_label(similarity):
+    """Coarse label only: the exact score would make it easier to probe the hidden photo."""
+    if similarity is None:
+        return None
+    if similarity >= PHOTO_VERY_SIMILAR:
+        return "Looks very similar"
+    if similarity >= PHOTO_SIMILAR:
+        return "Looks similar"
+    return None
+
+
+def search_by_photo(img, query, user):
+    """Rank open found items by how similar their photos look to ``img`` (a
+    PIL image of the student's own item; it is never stored).
+
+    Only words the student typed narrow the categories. CLIP's own category
+    guess is NOT used as a filter: a wrong guess (a car key called an
+    "electronic accessory") would hide the right item, while the photo
+    similarity already puts items of the same kind first.
+    Returns (categories, [(found_item, label or None)]) - most similar first,
+    items without a comparable photo last."""
+    encoder = image_processing.get_image_encoder()
+    vec = encoder.embed(img)
+    categories = search_categories(query)
+    q = FoundItem.query.filter(FoundItem.status.in_(Status.OPEN), FoundItem.user_id != user.id)
+    if categories:
+        q = q.filter(FoundItem.category.in_(categories))
+    scored = []
+    for found in q.order_by(FoundItem.found_at.desc()).limit(300).all():
+        similarity = None
+        stored = found.get_image_embedding()
+        if stored is not None and found.image_embedding_model == encoder.model_id:
+            raw = image_processing.cosine(vec, stored)
+            similarity = None if raw is None else image_processing.rescale(raw, encoder.backend)
+        scored.append((found, similarity))
+    scored.sort(key=lambda pair: -1 if pair[1] is None else pair[1], reverse=True)
+    return categories, [(found, photo_label(sim)) for found, sim in scored[:50]]
