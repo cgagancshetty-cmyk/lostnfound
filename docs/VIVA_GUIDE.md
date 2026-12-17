@@ -175,6 +175,16 @@ trick: without them, almost every detail looked likely on ordinary key photos.
 EasyOCR returns the box around each word. Pillow blurs those boxes in a copy of the photo. Other students only ever
 get the copy; the original goes to the finder and admins.
 
+**Q: How does it know a bottle is stainless steel, tall and slim, with a screw cap?**
+Material and lid are CLIP zero-shot again: the photo is compared with "a photo of a stainless steel water bottle"
+and "a photo of a plastic water bottle", and the answer is kept only if it is ≥ 60 % sure. Shape needs no model at
+all: the object's outline is separated from the background and its height is divided by its width. We tried CLIP for
+shape first, and it called tall bottles "short and wide", so we measured instead.
+
+**Q: Can it tell the size?**
+No, and it doesn't pretend to. A photo has no scale: a 500 ml bottle close to the camera looks like a 1 litre bottle
+further away. The student adds the size in the description if it matters.
+
 **Q: How would it scale?**
 Matching is O(n) per new report with cached vectors, which is fine for thousands of reports. For a big university
 you would use a vector index (e.g. FAISS) and a background job queue.

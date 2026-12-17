@@ -136,13 +136,15 @@ def detect_dominant_colour(path_or_img):
     return top_name
 
 
-def _foreground_mask(rgb, threshold=40):
-    """True for pixels that differ from the background (median border colour)."""
+def _foreground_mask(rgb, threshold=40, centre_fallback=True):
+    """True for pixels that differ from the background (median border colour).
+    If nothing stands out, the centre of the photo is used (unless
+    centre_fallback is False: then the mask stays empty)."""
     border = np.concatenate([rgb[:4].reshape(-1, 3), rgb[-4:].reshape(-1, 3),
                              rgb[:, :4].reshape(-1, 3), rgb[:, -4:].reshape(-1, 3)])
     background = np.median(border, axis=0)
     mask = np.linalg.norm(rgb - background, axis=2) > threshold
-    if mask.mean() < 0.03:   # nothing stands out (close-up photo) -> use the centre
+    if centre_fallback and mask.mean() < 0.03:   # nothing stands out (close-up photo) -> use the centre
         h, w = mask.shape
         mask[:] = False
         mask[h // 5: h - h // 5, w // 5: w - w // 5] = True
@@ -287,12 +289,13 @@ class ImageEncoder:
             cache.update(zip(missing, np.asarray(vecs, dtype=np.float32)))
         return np.vstack([cache[t] for t in texts])
 
-    def suggest_categories(self, path_or_img, top_k=3):
+    def suggest_categories(self, path_or_img, top_k=3, image_vector=None):
         """Zero-shot category suggestions: list of (category, confidence 0-1,
-        matched prompt). Empty list when no pretrained model is available."""
+        matched prompt). Empty list when no pretrained model is available.
+        image_vector: the photo's embedding, if already computed."""
         if not self.is_pretrained:
             return []
-        img_vec = self.embed(path_or_img)
+        img_vec = image_vector if image_vector is not None else self.embed(path_or_img)
         sims = self._label_vecs @ img_vec            # cosine (both normalised)
         logits = sims * 100.0                        # CLIP's learned temperature is ~100
         probs = np.exp(logits - logits.max())

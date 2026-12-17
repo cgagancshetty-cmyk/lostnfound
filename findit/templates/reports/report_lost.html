@@ -5,35 +5,44 @@
 <div class="row justify-content-center">
   <div class="col-lg-9">
     <h1 class="h3 page-title mb-1">Report a lost item</h1>
-    <p class="text-muted mb-4">The more detail you give, the better the AI can match it. Your name and contact details are never shown publicly.</p>
+    <p class="text-muted mb-4">Just add a photo, where and when — FindIT's AI fills in the rest. No photo? Describe the item instead.
+      Your name and contact details are never shown publicly.</p>
     <form method="post" enctype="multipart/form-data" novalidate class="fi-card fi-card-body">
       {{ form.hidden_tag() }}
       <div class="row g-4">
-        <div class="col-md-7">
-          {{ ui.form_field(form.item_name) }}
-          <div class="row">
-            <div class="col-sm-6">{{ ui.form_field(form.category) }}</div>
-            <div class="col-sm-6">{{ ui.form_field(form.colour) }}</div>
-          </div>
-          {{ ui.form_field(form.description) }}
-          {{ ui.form_field(form.brand) }}
-        </div>
-        <div class="col-md-5">
-          <label class="form-label" for="photo">Photo (optional)</label>
-          <div class="drop-zone mb-1" data-drop-zone="photo" data-max-mb="{{ config.MAX_UPLOAD_MB }}" tabindex="0" role="button" aria-label="Choose a photo">
-            <div class="drop-prompt"><i class="bi bi-camera fs-2 text-primary"></i><div class="small mt-1">Click or drop a photo<br><span class="text-muted">An older photo of the item also helps</span></div></div>
+        <div class="col-md-6">
+          <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">1</span>Photo</h2>
+          <div class="drop-zone mb-1" data-drop-zone="photo" data-kind="lost" data-max-mb="{{ config.MAX_UPLOAD_MB }}" data-analyze-url="{{ url_for('reports.analyze_image') }}" tabindex="0" role="button" aria-label="Choose a photo">
+            <div class="drop-prompt"><i class="bi bi-camera fs-1 text-primary"></i><div class="mt-1">Click or drop a photo of the item</div>
+              <div class="small text-muted">An older photo of it is fine. AI will work out the category, colour and details</div></div>
             <img class="d-none img-fluid" alt="Preview">
           </div>
           {{ form.photo(class_='d-none', accept='image/jpeg,image/png,image/webp') }}
-          <div class="form-text mb-3">JPG, PNG or WEBP, max {{ config.MAX_UPLOAD_MB }} MB.</div>
-          {% for err in form.photo.errors %}<div class="invalid-feedback d-block mb-2">{{ err }}</div>{% endfor %}
+          <div class="form-text">Any phone photo works: big photos are shrunk before upload.</div>
+          {% for err in form.photo.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+          <div id="ai-suggestion" class="ai-suggest p-3 mt-3 small d-none" aria-live="polite"></div>
+        </div>
+        <div class="col-md-6">
+          <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">2</span>Where and when</h2>
           {{ ui.form_field(form.location_id) }}
           {{ ui.form_field(form.location_detail) }}
           {{ ui.form_field(form.lost_at) }}
         </div>
       </div>
+      <hr>
+      <h2 class="h6 fw-bold mb-2"><span class="step-num d-inline-grid me-2" style="width:26px;height:26px;font-size:.8rem">3</span>Check the details
+        <span class="text-muted fw-normal">(filled in by AI from the photo — change anything that's wrong)</span></h2>
+      <div class="row">
+        <div class="col-sm-4">{{ ui.form_field(form.category) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.colour) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.item_name) }}</div>
+      </div>
+      <div class="row">
+        <div class="col-sm-8">{{ ui.form_field(form.description) }}</div>
+        <div class="col-sm-4">{{ ui.form_field(form.brand) }}</div>
+      </div>
       <div class="bg-primary-soft rounded-4 p-3 mb-3">
-        {{ ui.form_field(form.identifying_marks, help='Kept private. Used by the AI for matching and to check claims — never shown to finders or in alerts.') }}
+        {{ ui.form_field(form.identifying_marks, help='Kept private. Used by the AI for matching and to prove the item is yours — never shown to finders or in alerts. A detail here (e.g. "Spider-Man keychain") can unlock the finder\'s photo for you automatically.') }}
         {{ ui.form_field(form.post_alert, help='Shows an anonymous alert (item, place, date) so other students can keep an eye out.') }}
       </div>
       <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-send me-1"></i>Submit and search for matches</button>

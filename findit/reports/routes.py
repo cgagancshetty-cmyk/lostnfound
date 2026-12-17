@@ -7,7 +7,7 @@ from datetime import datetime
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from ..ai import image_processing, ocr
+from ..ai import attributes, image_processing, ocr
 from ..decorators import student_required
 from ..extensions import db
 from ..forms import FoundItemForm, LostItemForm
@@ -44,8 +44,10 @@ def analyse_photo(path):
               "colour": None, "description": "", "model": encoder.backend_label,
               "category_available": encoder.is_pretrained}
     try:
-        result["colour"] = image_processing.detect_dominant_colour(path)
-        suggestions = encoder.suggest_categories(path, top_k=3)
+        img = image_processing.open_image(path)
+        result["colour"] = image_processing.detect_dominant_colour(img)
+        vector = encoder.embed(img) if encoder.is_pretrained else None
+        suggestions = encoder.suggest_categories(img, top_k=3, image_vector=vector)
     except Exception as exc:  # unreadable image etc.
         result["error"] = f"Could not analyse the photo ({type(exc).__name__})."
         return result
@@ -63,9 +65,32 @@ def analyse_photo(path):
         result["alternatives"] = [{"category": c, "label": CATEGORY_LABELS.get(c), "confidence": round(p, 2)}
                                   for c, p, _ in others]
     _add_text_reading(result, path)
+    _add_attributes(result, img, vector, encoder)
     result["description"] = generate_description(result["category"], result["colour"],
-                                                 result.get("matched_prompt"))
+                                                 result.get("matched_prompt"), attrs=result["attributes"])
     return result
+
+
+def _ai_attributes(analysis, category):
+    """The AI's attributes, unless the student chose a different category."""
+    return analysis.get("attributes") if analysis.get("category") == category else None
+
+
+def _add_attributes(result, img, vector, encoder):
+    """Material, type, lid, strap... (CLIP) and shape (outline) of the item."""
+    category = result["category"]
+    found = attributes.detect(vector, category, encoder.encode_texts) if vector is not None else []
+    colour = attributes.clip_colour(vector, category, encoder.encode_texts) if vector is not None else None
+    if colour:
+        result["colour"] = colour       # CLIP is better than counting pixels when it is sure
+    shape = attributes.outline_shape(img, category)
+    if shape:
+        found.append(shape)
+    result["attributes"] = found
+    result["item_name"] = result["category_label"]
+    for attr in found:
+        if attr["placement"] == "noun":       # "Backpack" is a better name than "Bag"
+            result["item_name"] = attr["value"][0].upper() + attr["value"][1:]
 
 
 def _add_text_reading(result, path):
@@ -83,8 +108,14 @@ def _add_text_reading(result, path):
         result["alternatives"] = [a for a in result["alternatives"] if a["category"] != "id_card"]
 
 
-def generate_description(category, colour, matched_prompt=None, location_name=None):
-    """Template-based description from what the model detected."""
+def generate_description(category, colour, matched_prompt=None, location_name=None, attrs=None):
+    """Template-based description from what the model detected, e.g.
+    "Blue stainless steel water bottle, tall and slim, with a screw cap"."""
+    if attrs is not None and category in attributes.ATTRIBUTES:
+        text = attributes.describe(category, colour, attrs)
+        if location_name:
+            text += f", found near {location_name}"
+        return text + "."
     if matched_prompt:
         thing = matched_prompt
         for article in ("a pair of ", "a bunch of ", "an ", "a "):
@@ -142,15 +173,29 @@ def report_lost():
             form.photo.errors.append(str(exc))
             return render_template("reports/report_lost.html", form=form), 400
 
+        # Just a photo is enough: the AI fills in whatever the student left empty.
+        analysis = analyse_photo(image_path(filename)) if filename else {}
+        category = form.category.data or analysis.get("category")
+        if not category:
+            delete_image(filename)
+            form.category.errors.append("The AI could not tell what this is. Please choose the category.")
+            return render_template("reports/report_lost.html", form=form), 400
+        colour = form.colour.data or analysis.get("colour")
+        same_category = analysis.get("category") == category
+        item_name = (form.item_name.data or "").strip() or (
+            analysis.get("item_name") if same_category else None) or CATEGORY_LABELS.get(category, "Item")
+        description = (form.description.data or "").strip() or generate_description(
+            category, colour, analysis.get("matched_prompt") if same_category else None,
+            attrs=_ai_attributes(analysis, category))
+
         lost = LostItem(
-            user_id=current_user.id, item_name=form.item_name.data.strip(), category=form.category.data,
-            description=form.description.data.strip(), colour=form.colour.data or None,
+            user_id=current_user.id, item_name=item_name, category=category,
+            description=description, colour=colour,
             brand=(form.brand.data or "").strip() or None, location_id=_location_or_none(form.location_id.data),
             location_detail=(form.location_detail.data or "").strip() or None, lost_at=form.lost_at.data,
             identifying_marks=(form.identifying_marks.data or "").strip() or None, image_filename=filename,
+            ocr_text=analysis.get("ocr_text"),
         )
-        if filename and not lost.colour:
-            lost.colour = image_processing.detect_dominant_colour(image_path(filename))
         db.session.add(lost)
         db.session.flush()
         prepare_report(lost)          # 1-2. save + searchable text + embeddings
@@ -211,7 +256,7 @@ def report_found():
         location_id = _location_or_none(form.location_id.data)
         loc = db.session.get(CampusLocation, location_id) if location_id else None
         auto_description = generate_description(category, colour, analysis.get("matched_prompt"),
-                                                loc.name if loc else None)
+                                                loc.name if loc else None, attrs=_ai_attributes(analysis, category))
         found = FoundItem(
             user_id=current_user.id,
             item_name=(form.item_name.data or "").strip() or (

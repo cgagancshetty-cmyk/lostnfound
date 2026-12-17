@@ -8,11 +8,13 @@
 import numpy as np
 import pytest
 
-from findit.ai import image_processing, text_processing
+from PIL import Image
+
+from findit.ai import attributes, image_processing, text_processing
 from findit.ai.image_processing import ZERO_SHOT_LABELS
 from findit.demo_data import draw_item, seed_demo
 from findit.models import FoundItem, LostItem, Match, User
-from tests.conftest import found_form, login, make_user, photo_file
+from tests.conftest import found_form, login, lost_form, make_user, photo_file
 
 
 class FakeClip:
@@ -62,13 +64,75 @@ def test_zero_effort_found_report_uses_ai_category(app, client, fake_clip):
     r = client.post("/api/analyze-image", data={"photo": photo_file("bottle")}, content_type="multipart/form-data")
     body = r.get_json()
     assert body["category"] == "water_bottle" and body["category_label"] == "Water Bottle"
-    assert body["description"] == "Blue water bottle."
+    assert body["description"] == "Blue water bottle, tall and slim."     # shape from the outline
     client.post("/found/new", data=found_form(category="", item_name="", colour="", description="",
                                               photo=photo_file("bottle")), content_type="multipart/form-data")
     found = FoundItem.query.one()
     assert found.category == "water_bottle" and found.ai_suggested_category == "water_bottle"
     assert found.item_name == "Water Bottle" and found.colour == "blue"
     assert found.image_embedding_model == "clip:clip-ViT-B-32"
+
+
+def test_lost_report_with_only_a_photo(app, client, fake_clip):
+    """Zero-effort lost report: photo + place + time, everything else by the AI."""
+    make_user("owner@college.edu")
+    login(client, "owner@college.edu")
+    r = client.post("/lost/new", data=lost_form(category="", item_name="", colour="", description="", brand="",
+                                                identifying_marks="", photo=photo_file("bottle")),
+                    content_type="multipart/form-data", follow_redirects=True)
+    assert r.status_code == 200
+    lost = LostItem.query.one()
+    assert lost.category == "water_bottle" and lost.item_name == "Water Bottle" and lost.colour == "blue"
+    assert lost.description == "Blue water bottle, tall and slim."
+    # the student's own words always win over the AI
+    client.post("/lost/new", data=lost_form(category="", item_name="My Milton bottle", colour="", brand="",
+                                            description="Blue Milton bottle with a dent", identifying_marks="",
+                                            photo=photo_file("bottle")), content_type="multipart/form-data")
+    mine = LostItem.query.filter_by(item_name="My Milton bottle").one()
+    assert mine.description == "Blue Milton bottle with a dent" and mine.category == "water_bottle"
+    # without a photo, the student has to say what it is
+    r = client.post("/lost/new", data=lost_form(category="", item_name="", description="lost it"),
+                    content_type="multipart/form-data")
+    assert b"add a photo" in r.data and LostItem.query.count() == 2
+
+
+def test_attribute_detection_and_wording():
+    class Space:   # every sentence gets its own direction, like FakeTextSpace in test_verification
+        def __init__(self):
+            self.sentences = [f"a photo of {s}" for _n, _p, opts in attributes.ATTRIBUTES["water_bottle"][1]
+                              for _l, s in opts]
+
+        def encode(self, texts):
+            return np.eye(len(self.sentences), dtype=np.float32)[[self.sentences.index(t) for t in texts]]
+
+    space = Space()
+    photo = np.full(len(space.sentences), 0.01, dtype=np.float32)
+    for sentence in ("a photo of a stainless steel water bottle", "a photo of a water bottle with a flip-top lid"):
+        photo[space.sentences.index(sentence)] = 0.2
+    found = attributes.detect(photo / np.linalg.norm(photo), "water_bottle", space.encode)
+    assert [(a["name"], a["value"]) for a in found] == [("material", "stainless steel"),
+                                                        ("lid", "with a flip-top lid")]
+    assert attributes.describe("water_bottle", "blue", found) == \
+        "Blue stainless steel water bottle, with a flip-top lid"
+    bag = [{"name": "type", "value": "backpack", "placement": "noun"}]
+    assert attributes.describe("bag", "multicolour", bag) == "Multicoloured backpack"
+    assert attributes.detect(None, "water_bottle", space.encode) == []
+    # colour: CLIP's answer is used only when it is sure
+    names = attributes.COLOUR_NAMES
+    sentences = [f"a photo of a {c} water bottle" for c in names]
+    encode = lambda texts: np.eye(len(names), dtype=np.float32)[[sentences.index(t) for t in texts]]
+    sure = np.full(len(names), 0.01, dtype=np.float32)
+    sure[names.index("black")] = 0.2
+    assert attributes.clip_colour(sure / np.linalg.norm(sure), "water_bottle", encode) == "black"
+    assert attributes.clip_colour(np.ones(len(names), dtype=np.float32) / len(names) ** 0.5,
+                                  "water_bottle", encode) is None
+    assert attributes.clip_colour(None, "water_bottle", encode) is None
+    # shape from the outline: a tall blue bar on a white background
+    img = Image.new("RGB", (120, 120), "white")
+    img.paste((30, 60, 200), (50, 10, 70, 110))
+    assert attributes.outline_shape(img, "water_bottle")["value"] == "tall and slim"
+    assert attributes.outline_shape(img, "keys") is None
+    assert attributes.outline_shape(Image.new("RGB", (120, 120), "white"), "water_bottle") is None
 
 
 def test_seed_demo_creates_expected_matches(app):

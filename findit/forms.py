@@ -53,12 +53,13 @@ class LoginForm(FlaskForm):
 
 
 class LostItemForm(FlaskForm):
-    item_name = StringField("Item name", validators=[DataRequired(), Length(2, 120)],
+    item_name = StringField("Item name", validators=[Optional(), Length(2, 120)],
                             render_kw={"placeholder": "e.g. Wireless earbuds"})
-    category = SelectField("Category", choices=CATEGORY_CHOICES, validators=[DataRequired()])
-    photo = FileField("Photo (optional)", validators=[FileAllowed(IMAGE_TYPES, "Images only (jpg, png, webp).")])
-    description = TextAreaField("Detailed description", validators=[DataRequired(), Length(10, 2000)],
-                                render_kw={"rows": 4, "placeholder": "What does it look like? Case, stickers, scratches…"})
+    category = SelectField("Category", choices=CATEGORY_CHOICES, validators=[Optional()])
+    photo = FileField("Photo", validators=[FileAllowed(IMAGE_TYPES, "Images only (jpg, png, webp).")])
+    description = TextAreaField("Description (optional)", validators=[Optional(), Length(max=2000)],
+                                render_kw={"rows": 3, "placeholder": "Anything the photo doesn't show: stickers, "
+                                                                     "scratches, what was inside…"})
     colour = SelectField("Colour", choices=COLOUR_CHOICES, validators=[Optional()])
     brand = StringField("Brand (optional)", validators=[Optional(), Length(max=60)])
     location_id = SelectField("Last seen location", coerce=int, validators=[InputRequired()])
@@ -71,6 +72,25 @@ class LostItemForm(FlaskForm):
                                       render_kw={"rows": 2, "placeholder": "e.g. name sticker inside the case, crack on left bud"})
     post_alert = BooleanField("Post an anonymous community alert", default=True)
     submit = SubmitField("Submit lost report")
+
+    def validate(self, extra_validators=None):
+        """With a photo everything else is optional (the AI fills it in).
+        Without a photo we need at least the category, a name and a few words."""
+        if not super().validate(extra_validators):
+            return False
+        if self.photo.data and getattr(self.photo.data, "filename", ""):
+            return True
+        ok = True
+        if not self.category.data:
+            self.category.errors.append("Choose a category, or add a photo so FindIT can work it out.")
+            ok = False
+        if not (self.item_name.data or "").strip():
+            self.item_name.errors.append("Give the item a name, or add a photo.")
+            ok = False
+        if len((self.description.data or "").strip()) < 10:
+            self.description.errors.append("Without a photo, please describe the item (at least 10 characters).")
+            ok = False
+        return ok
 
 
 class FoundItemForm(FlaskForm):
