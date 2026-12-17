@@ -41,7 +41,8 @@ juice corner", and phone numbers end up shared with strangers.
 | AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components, plus **text read from the photo** (names and roll numbers on ID cards, brands) · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
 | Proof of ownership | Found items keep **hidden details** that possible owners never see: a keychain character, car logo or tag colour that CLIP sees on the photo, the text read on it, and a private note from the finder. Photo, name and description stay **locked** until the claimant describes a hidden detail correctly (3 attempts, one guess per kind of detail, 10 wrong attempts per day). Names and numbers on found photos are **blurred** for everyone except the finder and admins |
 | Smart search | "airpods", "purse", "car key" → FindIT understands the meaning, picks the category and lists found items showing only category, place and date. "This might be mine" asks for a description first |
-| Safe handover | Claim with proof of ownership (checked automatically) → finder accepts/rejects → in-app messages (owner/finder shown by role only) → owner confirms recovery |
+| Search by photo | Upload an older photo of your own item on *Search*: open found items are ranked by how similar their photos look (same image model as matching). Results still show only category, place, date and a coarse "Looks similar / very similar" label, never the found photo; your photo is not saved |
+| Safe handover | Claim with proof of ownership (checked automatically) → finder accepts/rejects → in-app messages (owner/finder shown by role only) → the owner gets a **one-time 4-digit handover code** → the finder, or an admin at the security desk (*Admin → Matches → Handover desk*), enters it before giving the item back (5 wrong codes lock it until the owner makes a new one). The owner can still confirm "I received my item" |
 | Community | Anonymous alerts for unfound items (contact details stripped) · "I saw something" sightings without claiming · "I found it" pre-fills the found form · new found reports are matched against every open lost report |
 | Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations with map coordinates · matching weights/thresholds · re-run matching · activity log · AI model status |
 | Security | Werkzeug password hashing · CSRF on every form · role-based access · server-side validation · upload whitelist + content check + size limit + random names + EXIF stripping · permission-checked photo serving · open-redirect protection · secrets from `.env` |
@@ -108,7 +109,7 @@ docs/sparc/               SPARC phase documents
 | `campus_locations` | places on campus | `name` (unique), `zone`, `map_x`, `map_y` (metres) |
 | `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `ocr_text` (private), `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
 | `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id`, private `finder_note`, `visual_details_json` (hidden details) and `blurred_filename` |
-| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message`, `claim_check` (verified / not_verified / cannot_check) |
+| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message`, `claim_check` (verified / not_verified / cannot_check), `handover_code`, `handover_attempts`, `handed_over_at`, `handed_over_by_id` FK |
 | `ownership_checks` | proof-of-ownership attempts | `found_item_id` FK, `user_id` FK, **unique pair**, `attempts`, `verified`, `method`, `burned_groups`, `matched` |
 | `match_messages` | owner↔finder chat | `match_id` FK, `sender_id` FK, `body` |
 | `notifications` | in-app notifications | `user_id` FK, `kind`, `title`, `message`, `link`, `is_read` |
@@ -262,6 +263,20 @@ returns the blurred copy to a verified owner and a 404 to everyone else.
 **Smart search.** The query is compared with each category's name and typical words ("earbuds, airpods, neckband…")
 using the sentence model (TF-IDF without it). Categories within 0.05 of the best are searched. Results show only
 category, place and date: search never looks at the hidden details, so results can't leak them.
+
+**Search by photo.** The student's photo is turned into a CLIP vector (in memory, never saved) and compared with the
+stored vector of every open found photo, using the same cosine similarity and rescaling as the matching engine.
+Items are sorted by that similarity; ≥ 0.70 is labelled "Looks very similar", ≥ 0.40 "Looks similar". The exact
+score is not shown, because it would help someone probe what a hidden photo looks like. Words typed next to the photo
+narrow the categories; CLIP's own category guess is deliberately *not* used as a filter, because in testing it called
+a car key an "electronic accessory" and hid the right item. Measured on 129 real photos, each "re-taken" (cropped,
+tilted, lighter/darker): the true item came first 81 % of the time and in the top 3 95 % of the time; 0.5 % of other
+items reached "Looks very similar".
+
+**Handover code.** When the finder accepts a claim, `secrets.randbelow(10000)` makes a 4-digit code that only the
+owner sees on their match page (never in a notification). The finder or the security desk types it before handing the
+item over; it is compared with `hmac.compare_digest`, works once, and is locked after 5 wrong tries. The match records
+who checked it and when.
 
 ## 8. Installation (Windows, macOS, Linux)
 
@@ -435,6 +450,11 @@ example, the code path of a submission, likely questions with answers, and a fiv
 - Photo attributes describe what an item looks like and can be wrong (e.g. a fitness band called a smartwatch,
   clear plastic that looks like glass, which is why glass is not offered); the student checks them before saving.
 - Only found-item photos are blurred; a lost-item photo the owner uploads is shown to matched finders as it is.
+- Photo search ranks by looks: identical-looking items (two black JBL cases) rank equally, and the ranking order
+  itself gives a hint about which hidden photo resembles yours. The labels are coarse and the description check is
+  still needed to see anything. The 81 % figure is from re-cropped copies of the same photo, not true re-photographs.
+- A 4-digit handover code only protects the moment of handover (5 tries); it is not a password. If an owner shares
+  it in a chat message, anyone reading it could use it.
 - Hugging Face limits anonymous downloads per IP address; on a shared college network, `flask download-models` may
   be throttled (setting an `HF_TOKEN` from a free Hugging Face account avoids this).
 
@@ -446,7 +466,7 @@ example, the code path of a submission, likely questions with answers, and a fiv
 - Let the finder ask the claimant a question of their own; more detail groups (phone-case prints, bag brands).
 - Learn weights from confirmed recoveries (logistic regression on component scores).
 - A vector index (e.g. FAISS) for very large deployments; background job queue for matching.
-- Handover QR codes for the security office; Alembic migrations; a multilingual text model.
+- QR return tags for belongings; a QR version of the handover code; Alembic migrations; a multilingual text model.
 
 ## 15. Development workflow (ruflo / SPARC)
 

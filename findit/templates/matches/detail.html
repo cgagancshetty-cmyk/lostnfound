@@ -135,10 +135,41 @@
           {% elif match.status == MatchStatus.CLAIM_REQUESTED %}
             <p class="small">Waiting for the finder to review the claim.</p>
           {% elif match.status == MatchStatus.ACCEPTED and role == 'owner' %}
+            {% if handover_locked %}
+              <div class="alert alert-danger small"><i class="bi bi-lock me-1"></i>Your handover code was entered wrongly too
+                many times and no longer works. Create a new one and only show it to the finder in person.</div>
+              <form method="post" action="{{ url_for('matches.new_code', match_id=match.id) }}" class="mb-3">{{ ui.csrf() }}
+                <button class="btn btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Create a new code</button></form>
+            {% else %}
+              <div class="handover-code mb-3">
+                <div class="small text-muted">Your handover code · Match #{{ match.id }}</div>
+                <div class="code">{{ match.handover_code }}</div>
+                <div class="small">Show this to the finder or the security desk <strong>only when you collect the item</strong>.
+                  Never send it in a message.</div>
+              </div>
+            {% endif %}
             <form method="post" action="{{ url_for('matches.complete', match_id=match.id) }}" class="mb-3" data-confirm="Confirm you have your item back?">{{ ui.csrf() }}
-              <button class="btn btn-success" type="submit"><i class="bi bi-check2-circle me-1"></i>I received my item</button></form>
+              <button class="btn btn-sm btn-outline-success" type="submit"><i class="bi bi-check2-circle me-1"></i>I received my item</button></form>
+          {% elif match.status == MatchStatus.ACCEPTED and role in ('finder', 'admin') %}
+            <p class="small"><strong>Before you hand it over:</strong> ask the owner for their 4-digit handover code and
+              enter it here. Only the real owner can see it.</p>
+            {% if handover_locked %}
+              <div class="alert alert-danger small">Too many wrong codes. The owner has to create a new code first.</div>
+            {% else %}
+              <form method="post" action="{{ url_for('matches.handover', match_id=match.id) }}" class="mb-3">
+                {{ handover_form.hidden_tag() }}
+                <div class="input-group" style="max-width: 320px">
+                  {{ handover_form.code(class_='form-control', **{'aria-label': "Owner's handover code"}) }}
+                  <button class="btn btn-success" type="submit"><i class="bi bi-shield-check me-1"></i>Check code</button>
+                </div>
+                <div class="form-text">{{ handover_attempts_left }} attempt{{ 's' if handover_attempts_left != 1 }} left.</div>
+              </form>
+            {% endif %}
           {% elif match.status == MatchStatus.COMPLETED %}
-            <div class="alert alert-success small"><i class="bi bi-check2-circle me-1"></i>Item recovered. Case closed.</div>
+            <div class="alert alert-success small"><i class="bi bi-check2-circle me-1"></i>Item recovered. Case closed.
+              {% if match.handed_over_at %}<br><i class="bi bi-shield-check me-1"></i>Handover code checked
+                {{ 'by the security desk' if match.handed_over_by and match.handed_over_by.is_admin else 'by the finder' }}
+                on {{ match.handed_over_at|dt }}.{% endif %}</div>
           {% elif match.status in (MatchStatus.REJECTED, MatchStatus.DISMISSED) %}
             <div class="alert alert-secondary small">This match was {{ match.status_label|lower }}.</div>
           {% endif %}

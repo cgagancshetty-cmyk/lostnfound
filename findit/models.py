@@ -322,11 +322,17 @@ class Match(TimestampMixin, db.Model):
     # verified | not_verified | cannot_check (None = no claim yet)
     claim_check = db.Column(db.String(20))
     resolved_at = db.Column(db.DateTime)
+    # Safe handover: a one-time code the owner shows when collecting the item
+    handover_code = db.Column(db.String(4))
+    handover_attempts = db.Column(db.Integer, nullable=False, default=0)    # wrong codes entered
+    handed_over_at = db.Column(db.DateTime)
+    handed_over_by_id = db.Column(db.Integer, db.ForeignKey("users.id"))     # finder or admin who checked it
 
     lost_item = db.relationship("LostItem", back_populates="matches")
     found_item = db.relationship("FoundItem", back_populates="matches")
     messages = db.relationship("MatchMessage", back_populates="match", order_by="MatchMessage.created_at",
                                cascade="all, delete-orphan")
+    handed_over_by = db.relationship("User", foreign_keys=[handed_over_by_id])
 
     @property
     def reasons(self):

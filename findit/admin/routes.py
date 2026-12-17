@@ -9,7 +9,7 @@ from flask_login import current_user
 from ..ai.matching_engine import COMPONENTS
 from ..decorators import admin_required
 from ..extensions import db
-from ..forms import LocationForm, SettingsForm
+from ..forms import HandoverForm, LocationForm, SettingsForm
 from ..models import (CATEGORY_LABELS, ActivityLog, CampusLocation, FoundItem, LostItem, Match, MatchStatus,
                       Status, User)
 from ..services import lifecycle
@@ -170,7 +170,26 @@ def matches():
         q = q.filter(Match.level == level)
     page = request.args.get("page", 1, type=int)
     pagination = q.order_by(Match.updated_at.desc()).paginate(page=page, per_page=20, error_out=False)
-    return render_template("admin/matches.html", pagination=pagination, level=level)
+    return render_template("admin/matches.html", pagination=pagination, level=level, desk_form=HandoverForm())
+
+
+@bp.route("/handover", methods=["POST"])
+@admin_required
+def handover_desk():
+    """Security desk: the owner shows their match number and code, the admin
+    checks it here before giving the item back."""
+    form = HandoverForm()
+    if not form.validate_on_submit() or not form.match_number.data:
+        flash("Enter the match number and the owner's 4-digit code.", "danger")
+        return redirect(url_for("admin.matches"))
+    match = db.session.get(Match, form.match_number.data)
+    if match is None:
+        flash("No match with that number.", "danger")
+        return redirect(url_for("admin.matches"))
+    result = lifecycle.hand_over(match, current_user, form.code.data)
+    db.session.commit()
+    flash(*lifecycle.handover_message(result, match))
+    return redirect(url_for("matches.detail", match_id=match.id) if result == "done" else url_for("admin.matches"))
 
 
 @bp.route("/matches/<int:match_id>/close", methods=["POST"])

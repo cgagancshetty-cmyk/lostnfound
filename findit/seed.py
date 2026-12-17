@@ -40,6 +40,10 @@ ADDED_COLUMNS = [
     ("found_items", "finder_note", "TEXT"),
     ("found_items", "visual_details_json", "TEXT"),
     ("found_items", "blurred_filename", "VARCHAR(120)"),
+    ("matches", "handover_code", "VARCHAR(4)"),
+    ("matches", "handover_attempts", "INTEGER NOT NULL DEFAULT 0"),
+    ("matches", "handed_over_at", "DATETIME"),
+    ("matches", "handed_over_by_id", "INTEGER REFERENCES users(id)"),
 ]
 
 
