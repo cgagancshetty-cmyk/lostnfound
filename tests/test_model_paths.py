@@ -23,8 +23,11 @@ class FakeClip:
         out = []
         for item in items:
             v = np.zeros(self.dim, dtype=np.float32)
-            if isinstance(item, str):
-                v[[p for p, _ in ZERO_SHOT_LABELS].index(item.replace("a photo of ", ""))] = 1.0
+            prompts = [p for p, _ in ZERO_SHOT_LABELS]
+            if isinstance(item, str) and item.replace("a photo of ", "") in prompts:
+                v[prompts.index(item.replace("a photo of ", ""))] = 1.0
+            elif isinstance(item, str):
+                v[:] = 1.0      # any other sentence (hidden-detail prompts): no preference
             else:
                 v[[p for p, _ in ZERO_SHOT_LABELS].index("a water bottle")] = 0.9
                 v[[p for p, _ in ZERO_SHOT_LABELS].index("a steel flask or sipper bottle")] = 0.4

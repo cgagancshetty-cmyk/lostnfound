@@ -159,6 +159,22 @@ Photos are served only to the reporter, admins and the other side of a match. Al
 with e-mails and phone numbers removed. Owner and finder see each other only as "Owner"/"Finder". Private
 identifying details are never shown to finders.
 
+**Q: What stops a fake student from claiming someone else's item?**
+They never see it. Found items show only category, place and date until the claimant describes a hidden detail
+that FindIT stored privately: a keychain character, car logo or tag colour that CLIP saw on the photo, text read by
+OCR, or the finder's private note. Naming a wrong detail or listing several to guess counts as wrong; there are 3
+attempts per item and 10 per day. Even a verified claim only goes to the finder, who decides.
+
+**Q: How does CLIP "see" a Spider-Man keychain without training?**
+Zero-shot, like category suggestion: the photo is compared with sentences such as "a photo of keys with a Spider-Man
+keychain", "… with a Batman keychain" and "a photo of keys with a plain keychain". Softmax turns the similarities
+into probabilities, and a detail is stored only if one option wins with ≥ 60 %. The "plain" sentences are the
+trick: without them, almost every detail looked likely on ordinary key photos.
+
+**Q: How are names blurred?**
+EasyOCR returns the box around each word. Pillow blurs those boxes in a copy of the photo. Other students only ever
+get the copy; the original goes to the finder and admins.
+
 **Q: How would it scale?**
 Matching is O(n) per new report with cached vectors, which is fine for thousands of reports. For a big university
 you would use a vector index (e.g. FAISS) and a background job queue.
@@ -172,11 +188,16 @@ be created separately for each table, and `@declared_attr` does that.
 1. Log in as `priya@college.edu`, report a lost **black water bottle** near the Library, with a photo.
 2. Log in as `rahul@college.edu`, *Report Found*: upload a photo of the same bottle. Show the AI filling in category,
    colour and description. Pick the Library and submit. "Your report matches 1 lost-item report."
-3. Back as Priya: open the notification, then the match page. Point at the score, the reasons and the photos side by side.
-4. Claim with a private detail → Rahul accepts → chat → Priya clicks *I received my item*.
+3. Back as Priya: open the notification, then the match page. Point at the score and the reasons. The found photo is
+   locked: she describes the bottle, the claim goes to Rahul (bottles without hidden details are checked by the finder).
+4. Rahul accepts → the photo unlocks for Priya → chat → Priya clicks *I received my item*.
 5. Log in as admin: dashboard charts, the AI engine status card (shows the pretrained models and OCR), Settings weights.
 6. Optional, OCR: print or neatly write a card "STUDENT IDENTITY CARD · Name: PRIYA NAIR · Roll No: 23CS112". Log in
    as `rahul@college.edu`, report it found at the Seminar Hall with a photo of it. The form shows the text it read.
    Priya (who has a lost ID card in the demo data) gets a high match where *Text on item* is 100 %. Or run `python scripts/demo_matching.py` and look at lost #4: card #105 (her name) vs #106 (someone else's).
+
+7. Proof of ownership: as Rahul, report keys found with a photo of keys that have a cartoon keychain. His report
+   shows the hidden detail CLIP saw. As Aarav, use **Search** → "car keys" → *This might be mine*: "keys with a
+   Batman keychain" is refused; as Priya, "keys with a Spider-Man keychain" unlocks the photo.
 
 Before the demo, run `python scripts/photo_similarity.py <folder>` on your own photos to check the scores.

@@ -1,4 +1,5 @@
 """Reporting lost and found items, viewing and managing your own reports."""
+import json
 import os
 import tempfile
 from datetime import datetime
@@ -72,7 +73,8 @@ def _add_text_reading(result, path):
     the photo and used privately for matching (never in the description)."""
     reader = ocr.get_text_reader()
     result["ocr_available"] = reader.available
-    result["ocr_text"] = reader.read(path) if reader.available else None
+    detailed = reader.read_detailed(path) if reader.available else None
+    result["ocr_text"], result["ocr_boxes"] = detailed if detailed else (None, None)
     if result["ocr_text"] and not result["category"] and ocr.looks_like_id_card(result["ocr_text"]):
         # CLIP was unsure, but the printed words look like an ID card.
         result.update(category="id_card", category_label=CATEGORY_LABELS["id_card"], confidence=None,
@@ -221,11 +223,12 @@ def report_found():
             image_filename=filename, ai_suggested_category=analysis.get("category"),
             ai_confidence=analysis.get("confidence"), ai_description=auto_description if filename else None,
             ocr_text=analysis.get("ocr_text"),
+            finder_note=(form.finder_note.data or "").strip() or None,
             source_alert_id=alert.id if alert else None,
         )
         db.session.add(found)
         db.session.flush()
-        prepare_report(found)
+        prepare_report(found, ocr_boxes=analysis.get("ocr_boxes"))
         log_activity("found_reported", f"Found #{found.id}: {found.item_name}", current_user.id)
         db.session.commit()
 
@@ -349,6 +352,29 @@ def delete_photo(kind, item_id):
         item.image_filename = None
         item.set_image_embedding(None, None)
         item.ocr_text = None    # the text read from the photo goes with it
+        if kind == "found":     # ... and so do the hidden details seen on it
+            delete_image(item.blurred_filename)
+            item.blurred_filename = None
+            item.visual_details_json = None
         db.session.commit()
         flash("Photo removed.", "info")
     return redirect(url_for(f"reports.{kind}_detail", item_id=item.id))
+
+
+@bp.route("/found/<int:item_id>/details", methods=["POST"])
+@student_required
+def update_hidden_details(item_id):
+    """The finder corrects the hidden details: remove a wrong AI detail or
+    change the private note."""
+    item = _get_own(FoundItem, item_id)
+    remove = request.form.get("remove", "")
+    if remove:
+        item.visual_details_json = json.dumps([d for d in item.visual_details if d["label"] != remove])
+        flash("Detail removed.", "info")
+    else:
+        note = (request.form.get("finder_note") or "").strip()[:500]
+        item.finder_note = note or None
+        flash("Private note saved.", "success")
+    prepare_report(item)      # the details are part of the matching text
+    db.session.commit()
+    return redirect(url_for("reports.found_detail", item_id=item.id))

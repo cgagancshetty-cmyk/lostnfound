@@ -41,6 +41,7 @@
         <div class="col-sm-8">{{ ui.form_field(form.description) }}</div>
         <div class="col-sm-4">{{ ui.form_field(form.brand) }}</div>
       </div>
+      {{ ui.form_field(form.finder_note, help="Never shown to people who claim the item. They have to describe it themselves, so nobody can claim someone else's item by copying what they see.") }}
       <p class="small text-muted"><i class="bi bi-info-circle me-1"></i>AI suggestions describe what the item looks like. They cannot identify who owns it — the owner proves ownership when they claim it.</p>
       <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-send me-1"></i>Submit found report</button>
     </form>

@@ -221,6 +221,7 @@ class ImageEncoder:
         self.enabled = enabled and model_name.lower() not in ("", "none", "fallback")
         self._model = None
         self._label_vecs = None
+        self._text_cache = {}          # sentence -> CLIP vector
         self._load_attempted = False
         self._lock = threading.Lock()
         self.load_error = None
@@ -272,6 +273,19 @@ class ImageEncoder:
                                      show_progress_bar=False)[0]
             return np.asarray(vec, dtype=np.float32)
         return handcrafted_features(img)
+
+    def encode_texts(self, texts):
+        """CLIP vectors for sentences (cached: the same prompts are used for
+        every photo). None when no pretrained model is loaded."""
+        if not self.is_pretrained:
+            return None
+        cache = self._text_cache
+        missing = [t for t in texts if t not in cache]
+        if missing:
+            vecs = self._model.encode(missing, normalize_embeddings=True, convert_to_numpy=True,
+                                      show_progress_bar=False)
+            cache.update(zip(missing, np.asarray(vecs, dtype=np.float32)))
+        return np.vstack([cache[t] for t in texts])
 
     def suggest_categories(self, path_or_img, top_k=3):
         """Zero-shot category suggestions: list of (category, confidence 0-1,

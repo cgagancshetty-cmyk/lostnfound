@@ -3,7 +3,7 @@
 Tables
 ------
 users, campus_locations, lost_items, found_items, matches, match_messages,
-notifications, community_alerts, sightings, system_settings, activity_logs
+ownership_checks, notifications, community_alerts, sightings, system_settings, activity_logs
 """
 import json
 from datetime import datetime
@@ -267,6 +267,10 @@ class FoundItem(ReportMixin, db.Model):
     ai_description = db.Column(db.Text)
     source_alert_id = db.Column(db.Integer, db.ForeignKey("community_alerts.id"))
     duplicate_of_id = db.Column(db.Integer, db.ForeignKey("found_items.id"))
+    # PRIVATE proof-of-ownership data: never shown to possible owners.
+    finder_note = db.Column(db.Text)            # "anything only the owner would know?"
+    visual_details_json = db.Column(db.Text)    # details CLIP saw (None = not analysed yet)
+    blurred_filename = db.Column(db.String(120))  # copy of the photo with text blurred
 
     user = db.relationship("User", back_populates="found_items", foreign_keys="FoundItem.user_id")
     matches = db.relationship("Match", back_populates="found_item", lazy="dynamic",
@@ -275,6 +279,13 @@ class FoundItem(ReportMixin, db.Model):
     @property
     def event_time(self):
         return self.found_at
+
+    @property
+    def visual_details(self):
+        try:
+            return json.loads(self.visual_details_json) if self.visual_details_json else []
+        except ValueError:
+            return []
 
     def __repr__(self):
         return f"<FoundItem {self.id} {self.item_name}>"
@@ -307,6 +318,9 @@ class Match(TimestampMixin, db.Model):
 
     status = db.Column(db.String(30), nullable=False, default=MatchStatus.SUGGESTED, index=True)
     claim_message = db.Column(db.Text)       # owner's proof-of-ownership note
+    # Result of the automatic check of the claim against the hidden details:
+    # verified | not_verified | cannot_check (None = no claim yet)
+    claim_check = db.Column(db.String(20))
     resolved_at = db.Column(db.DateTime)
 
     lost_item = db.relationship("LostItem", back_populates="matches")
@@ -353,6 +367,26 @@ class MatchMessage(db.Model):
 
     match = db.relationship("Match", back_populates="messages")
     sender = db.relationship("User")
+
+
+class OwnershipCheck(TimestampMixin, db.Model):
+    """A student's attempts to prove a found item is theirs (one row per
+    student and item). Until ``verified`` the photo stays hidden from them."""
+    __tablename__ = "ownership_checks"
+    __table_args__ = (db.UniqueConstraint("found_item_id", "user_id", name="uq_check_pair"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    found_item_id = db.Column(db.Integer, db.ForeignKey("found_items.id"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    attempts = db.Column(db.Integer, nullable=False, default=0)       # failed attempts
+    verified = db.Column(db.Boolean, nullable=False, default=False)
+    method = db.Column(db.String(20))         # description | lost_report | finder
+    auto_checked = db.Column(db.Boolean, nullable=False, default=False)   # lost report already tried
+    burned_groups = db.Column(db.String(100), default="")   # kinds of detail answered wrongly
+    matched = db.Column(db.String(255))       # what was described correctly (for the finder)
+
+    found_item = db.relationship("FoundItem")
+    user = db.relationship("User")
 
 
 # ---------------------------------------------------------------------------

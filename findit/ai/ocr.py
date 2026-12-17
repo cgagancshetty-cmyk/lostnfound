@@ -28,6 +28,7 @@ import threading
 from difflib import SequenceMatcher
 
 import numpy as np
+from PIL import ImageFilter
 
 from . import image_processing
 
@@ -171,6 +172,13 @@ class TextReader:
     def read(self, path_or_img):
         """Text found on the photo (max 500 chars), "" if none, or None if the
         reader is unavailable or failed (so it can be retried later)."""
+        result = self.read_detailed(path_or_img)
+        return None if result is None else result[0]
+
+    def read_detailed(self, path_or_img):
+        """(text, boxes) where boxes are the text areas as fractions of the
+        photo size (left, top, right, bottom) - used to blur the text.
+        None if the reader is unavailable or failed."""
         if not self.available:
             return None
         try:
@@ -183,8 +191,28 @@ class TextReader:
             return None
         # reading order: top to bottom, then left to right
         results = sorted(results, key=lambda r: (round(r[0][0][1] / 20), r[0][0][0]))
-        words = [text for _box, text, conf in results if conf >= MIN_CONFIDENCE and text.strip()]
-        return " ".join(words)[:MAX_TEXT_LENGTH]
+        kept = [(box, text) for box, text, conf in results if conf >= MIN_CONFIDENCE and text.strip()]
+        width, height = img.size
+        boxes = []
+        for box, _text in kept:
+            xs = [float(p[0]) for p in box]
+            ys = [float(p[1]) for p in box]
+            boxes.append((min(xs) / width, min(ys) / height, max(xs) / width, max(ys) / height))
+        return " ".join(text for _box, text in kept)[:MAX_TEXT_LENGTH], boxes
+
+
+def blur_regions(img, boxes, padding=0.02):
+    """Copy of the photo with every text box (fractions of the size) blurred
+    so strongly that names and numbers cannot be read."""
+    out = img.copy()
+    width, height = out.size
+    radius = max(8, min(width, height) // 25)
+    for left, top, right, bottom in boxes:
+        box = (max(0, int((left - padding) * width)), max(0, int((top - padding) * height)),
+               min(width, int((right + padding) * width)), min(height, int((bottom + padding) * height)))
+        if box[2] > box[0] and box[3] > box[1]:
+            out.paste(out.crop(box).filter(ImageFilter.GaussianBlur(radius)), box)
+    return out
 
 
 _reader = None

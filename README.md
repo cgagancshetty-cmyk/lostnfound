@@ -39,7 +39,9 @@ juice corner", and phone numbers end up shared with strangers.
 |------|-----------------|
 | Students | Register/login · report lost items (optional photo, private identifying details) · report found items with **zero-effort AI suggestions** (category, colour, description from the photo) · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
 | AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components, plus **text read from the photo** (names and roll numbers on ID cards, brands) · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
-| Safe handover | Claim with proof of ownership → finder accepts/rejects → in-app messages (owner/finder shown by role only) → owner confirms recovery |
+| Proof of ownership | Found items keep **hidden details** that possible owners never see: a keychain character, car logo or tag colour that CLIP sees on the photo, the text read on it, and a private note from the finder. Photo, name and description stay **locked** until the claimant describes a hidden detail correctly (3 attempts, one guess per kind of detail, 10 wrong attempts per day). Names and numbers on found photos are **blurred** for everyone except the finder and admins |
+| Smart search | "airpods", "purse", "car key" → FindIT understands the meaning, picks the category and lists found items showing only category, place and date. "This might be mine" asks for a description first |
+| Safe handover | Claim with proof of ownership (checked automatically) → finder accepts/rejects → in-app messages (owner/finder shown by role only) → owner confirms recovery |
 | Community | Anonymous alerts for unfound items (contact details stripped) · "I saw something" sightings without claiming · "I found it" pre-fills the found form · new found reports are matched against every open lost report |
 | Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations with map coordinates · matching weights/thresholds · re-run matching · activity log · AI model status |
 | Security | Werkzeug password hashing · CSRF on every form · role-based access · server-side validation · upload whitelist + content check + size limit + random names + EXIF stripping · permission-checked photo serving · open-redirect protection · secrets from `.env` |
@@ -105,8 +107,9 @@ docs/sparc/               SPARC phase documents
 | `users` | students & admins | `email` (unique), `password_hash`, `role`, `is_enabled` |
 | `campus_locations` | places on campus | `name` (unique), `zone`, `map_x`, `map_y` (metres) |
 | `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `ocr_text` (private), `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
-| `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id` |
-| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message` |
+| `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id`, private `finder_note`, `visual_details_json` (hidden details) and `blurred_filename` |
+| `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message`, `claim_check` (verified / not_verified / cannot_check) |
+| `ownership_checks` | proof-of-ownership attempts | `found_item_id` FK, `user_id` FK, **unique pair**, `attempts`, `verified`, `method`, `burned_groups`, `matched` |
 | `match_messages` | owner↔finder chat | `match_id` FK, `sender_id` FK, `body` |
 | `notifications` | in-app notifications | `user_id` FK, `kind`, `title`, `message`, `link`, `is_read` |
 | `community_alerts` | anonymous alerts | `lost_item_id` FK (unique), `title`, `message`, `category`, `is_active` |
@@ -206,6 +209,46 @@ looks like an ID card ("student", "identity", "roll"…), ID Card is suggested. 
 On a low-memory laptop set `FINDIT_IMAGE_MODEL=none`. Matching still works with the lightweight image features,
 but photos are compared less accurately and categories are not suggested. `FINDIT_OCR=none` turns text reading off
 (saves ~2 s per photo); the "Text on item" component is then simply left out.
+
+### Proof of ownership (hidden details)
+
+If the photo of a found item were shown to every possible owner, anyone could describe it back and claim it. So the
+photo, name, description, colour and brand of a found item are hidden until the claimant proves the item is theirs.
+No new model is used: the CLIP and EasyOCR models FindIT already has are enough.
+
+1. **When an item is reported found**, FindIT stores hidden details privately:
+   - **Things CLIP sees.** For each group of options (which cartoon/superhero character is on a keychain or
+     sticker, which car logo, which tag colour) CLIP compares the photo with one sentence per option *plus*
+     "nothing special" sentences, e.g. "a photo of keys", "a photo of keys with a plain keychain". A detail is kept
+     only if one option wins with ≥ 60 % (keys) or ≥ 80 % (other items). Measured on real photos: on 12 key photos
+     without a figure no character scored above 24 %; a Spider-Man figure on keys scored 62–96 %; the Audi logo and
+     orange tag on a real car key were detected correctly.
+   - **Text on the item** read by OCR (a name written on a bottle, the name and roll number on an ID card).
+   - **The finder's private note** ("Anything only the owner would know?").
+   The finder sees these on their report and can remove a wrong AI detail.
+2. **A claimant describes the item in their own words** (from a match, or from search). `ai/visual_details.py`
+   checks the description with keyword rules (Spider-Man = spiderman = spider man):
+   - *verified* if at least one strong detail is named correctly (character, logo, OCR words, a distinctive word of
+     the finder's note; ID cards need two OCR words, e.g. name + roll number) and nothing contradicts it;
+   - naming a *different* character or logo, or listing three or more options to guess, is a contradiction, and
+     that kind of detail can't be used again (one guess per kind of detail);
+   - a tag colour is weak: easy to guess, so it never verifies alone and never counts against the owner;
+   - details that appear in someone else's public community alert are no secret and don't count;
+   - if the item has no hidden details at all, the description goes straight to the finder ("could not be checked").
+3. **Limits:** 3 wrong attempts per item, then the claim goes to the finder marked *not verified*; 10 wrong attempts
+   per student per day. Failures are in the admin activity log. Error messages never say which detail was wrong.
+4. **Verified:** the photo is unlocked (with text blurred), the claim goes to the finder marked *details verified*.
+   The finder always makes the final handover decision.
+5. An owner who already wrote the detail in their lost report ("Spider-Man keychain attached") is verified
+   automatically when they open the match. This check doesn't use up an attempt.
+
+**Blurring.** EasyOCR returns where each piece of text is. FindIT saves a copy of every found photo that contains
+text with those areas Gaussian-blurred (Pillow). Only the finder and admins ever receive the original; the photo URL
+returns the blurred copy to a verified owner and a 404 to everyone else.
+
+**Smart search.** The query is compared with each category's name and typical words ("earbuds, airpods, neckband…")
+using the sentence model (TF-IDF without it). Categories within 0.05 of the best are searched. Results show only
+category, place and date: search never looks at the hidden details, so results can't leak them.
 
 ## 8. Installation (Windows, macOS, Linux)
 
@@ -371,6 +414,12 @@ example, the code path of a submission, likely questions with answers, and a fiv
 - The first photo analysis after starting the server is slow while the model loads (5–30 s).
 - CLIP is unsure about some objects (e.g. small earbud cases, plain ID cards). Below 40 % confidence it shows its
   guesses instead of filling in the category.
+- Hidden-detail detection only knows the options in its lists (13 characters, 10 car logos, 8 tag colours) and was
+  calibrated on key photos; other items need ≥ 80 % and a few blue or black items were mistaken for Doraemon or
+  Venom at 60–75 %. A wrong detail can make a real owner fail; the finder still decides after 3 attempts.
+- Someone who guesses a popular detail ("Spider-Man keychain") on many items can occasionally be verified by luck.
+  The daily limit and the finder's final decision are the safety net.
+- Only found-item photos are blurred; a lost-item photo the owner uploads is shown to matched finders as it is.
 - Hugging Face limits anonymous downloads per IP address; on a shared college network, `flask download-models` may
   be throttled (setting an `HF_TOKEN` from a free Hugging Face account avoids this).
 
@@ -378,8 +427,8 @@ example, the code path of a submission, likely questions with answers, and a fiv
 
 - E-mail / push notifications and a weekly digest of community alerts.
 - Interactive campus map for picking locations.
-- More OCR languages (EasyOCR supports Hindi, Kannada, Tamil… via `languages=`), and blurring names on ID-card photos
-  before they are shown to a possible owner.
+- More OCR languages (EasyOCR supports Hindi, Kannada, Tamil… via `languages=`).
+- Let the finder ask the claimant a question of their own; more detail groups (phone-case prints, bag brands).
 - Learn weights from confirmed recoveries (logistic regression on component scores).
 - A vector index (e.g. FAISS) for very large deployments; background job queue for matching.
 - Handover QR codes for the security office; Alembic migrations; a multilingual text model.

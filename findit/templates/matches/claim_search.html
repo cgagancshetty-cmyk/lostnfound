@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "partials/macros.html" as ui with context %}
+{% block title %}Is this yours?{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <a href="{{ url_for('matches.search') }}" class="small text-decoration-none"><i class="bi bi-arrow-left me-1"></i>Back to search</a>
+    <div class="fi-card fi-card-body mt-2">
+      <div class="d-flex gap-3 align-items-center mb-3">
+        <div class="item-thumb"><i class="bi bi-lock"></i></div>
+        <div>
+          <h1 class="h5 fw-bold mb-0">Found {{ found.category_label }}</h1>
+          <div class="small text-muted"><i class="bi bi-geo-alt me-1"></i>{{ found.location_name }} · {{ found.found_at|dt }}</div>
+        </div>
+      </div>
+      {% if attempts_left <= 0 %}
+        <div class="alert alert-warning small">No attempts left. If you send a claim, the finder will see that FindIT
+          could not verify it and will decide.</div>
+      {% elif has_secret %}
+        <p class="small"><strong>Prove it's yours.</strong> The photo is hidden. Describe your item in your own words:
+          what is attached to it, printed or written on it (keychain, stickers, logo, tag colour, a name or number…).
+          If your description matches details only the owner would know, the photo is shown and the finder gets
+          your claim.</p>
+        <p class="small text-muted">{{ attempts_left }} attempt{{ 's' if attempts_left != 1 }} left. Naming lots of
+          options to guess counts as a wrong answer.</p>
+      {% else %}
+        <p class="small">Describe your item in your own words. FindIT has no hidden details to check for this item,
+          so the finder will compare your description with the item and decide. The photo stays hidden until they accept.</p>
+      {% endif %}
+      <form method="post">
+        {{ form.hidden_tag() }}
+        {{ ui.form_field(form.proof) }}
+        <button class="btn btn-primary" type="submit"><i class="bi bi-hand-index me-1"></i>This is mine</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

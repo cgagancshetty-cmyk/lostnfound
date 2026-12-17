@@ -9,10 +9,11 @@
 """
 import json
 import logging
+import os
 
 from flask import current_app
 
-from ..ai import image_processing, ocr, text_processing
+from ..ai import image_processing, ocr, text_processing, visual_details
 from ..ai.matching_engine import ItemFeatures, LocationInfo, MatchingEngine
 from ..extensions import db
 from ..models import CATEGORY_LABELS, FoundItem, LostItem, Match, MatchStatus, Status
@@ -40,6 +41,9 @@ def _text_model_id(encoder):
 # ---------------------------------------------------------------------------
 def build_report_text(report):
     extra = getattr(report, "identifying_marks", None) or ""
+    if report.kind == "found":
+        details = [visual_details.describe(d) for d in report.visual_details]
+        extra = " ".join(filter(None, [report.finder_note or ""] + details))
     return text_processing.build_search_text(
         item_name=report.item_name, category_label=CATEGORY_LABELS.get(report.category, ""),
         colour=report.colour or "", brand=report.brand or "",
@@ -47,8 +51,13 @@ def build_report_text(report):
     )
 
 
-def prepare_report(report):
-    """Compute search text and cache embeddings on the report row."""
+def prepare_report(report, ocr_boxes=None):
+    """Compute search text and cache embeddings on the report row. For found
+    items also store the private proof-of-ownership details."""
+    _refresh_image_embedding(report, force=True)
+    _refresh_ocr_text(report, ocr_boxes)
+    if report.kind == "found":
+        refresh_visual_details(report)    # before the text: details are part of it
     report.search_text = build_report_text(report)
     t_enc = text_processing.get_text_encoder()
     model_id = _text_model_id(t_enc)
@@ -56,18 +65,46 @@ def prepare_report(report):
         report.set_text_embedding(t_enc.encode([report.search_text])[0], model_id)
     else:
         report.set_text_embedding(None, None)
-    _refresh_image_embedding(report, force=True)
-    _refresh_ocr_text(report)
 
 
-def _refresh_ocr_text(report):
-    """Read the text on the photo once (None = not read yet)."""
-    if report.ocr_text is not None:
-        return
+def _refresh_ocr_text(report, boxes=None):
+    """Read the text on the photo once (None = not read yet). On found items
+    the text is also blurred in a copy of the photo shown to other students."""
     path = image_path(report.image_filename)
     reader = ocr.get_text_reader()
-    if path and reader.available:
-        report.ocr_text = reader.read(path)
+    needs_blur = report.kind == "found" and report.ocr_text and not image_path(report.blurred_filename)
+    if report.ocr_text is not None and not needs_blur:
+        return
+    if path and boxes is None and reader.available:
+        result = reader.read_detailed(path)
+        if result is not None:
+            report.ocr_text, boxes = result
+    if path and report.kind == "found" and report.ocr_text and boxes:
+        report.blurred_filename = save_blurred_copy(path, report.image_filename, boxes)
+
+
+def save_blurred_copy(path, filename, boxes):
+    try:
+        blurred = ocr.blur_regions(image_processing.open_image(path), boxes)
+        name = filename.rsplit(".", 1)[0] + "_blur.jpg"
+        blurred.save(os.path.join(os.path.dirname(path), name), "JPEG", quality=85)
+        return name
+    except (OSError, ValueError) as exc:
+        log.warning("Could not save blurred photo for %s: %s", filename, exc)
+        return None
+
+
+def refresh_visual_details(found):
+    """Let CLIP look for hidden details (keychain character, logo, tag colour).
+    Stored once; needs the CLIP photo embedding."""
+    if found.visual_details_json is not None:
+        return
+    i_enc = image_processing.get_image_encoder()
+    vec = found.get_image_embedding()
+    if vec is None or not i_enc.is_pretrained or found.image_embedding_model != i_enc.model_id:
+        return
+    details = visual_details.detect(vec, found.category, i_enc.encode_texts)
+    found.visual_details_json = json.dumps(details)
 
 
 def _owner_details(report):
@@ -103,6 +140,8 @@ def to_features(report):
         report.set_text_embedding(t_enc.encode([report.search_text])[0], model_id)
     _refresh_image_embedding(report)
     _refresh_ocr_text(report)
+    if report.kind == "found":
+        refresh_visual_details(report)     # reports saved before this feature existed
 
     loc = None
     if report.location is not None:
@@ -159,9 +198,9 @@ def run_matching(report, settings=None, notify_users=True):
     return saved
 
 
-def _save_result(result, lost, found, settings, notify_users):
+def _save_result(result, lost, found, settings, notify_users, force=False):
     existing = Match.query.filter_by(lost_item_id=lost.id, found_item_id=found.id).first()
-    if existing is None and result.score < float(settings["store_threshold"]):
+    if existing is None and result.score < float(settings["store_threshold"]) and not force:
         return None
 
     previous_level = existing.level if existing else None
@@ -186,6 +225,14 @@ def _save_result(result, lost, found, settings, notify_users):
         if notify_users and result.level != previous_level and previous_level != "high":
             _notify_match(match, lost, found, result.level)
     return match
+
+
+def score_pair(lost, found):
+    """Score one pair and store it even below the threshold (used when a
+    student claims an item they found through search)."""
+    settings = get_settings()
+    result = get_engine(settings).match(to_features(lost), [to_features(found)])[0]
+    return _save_result(result, lost, found, settings, notify_users=False, force=True)
 
 
 def _notify_match(match, lost, found, level):

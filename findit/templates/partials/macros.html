@@ -60,7 +60,7 @@
   <a class="item-row" href="{{ url_for('matches.detail', match_id=m.id) }}">
     {{ score_ring(m.score) }}
     <div class="flex-grow-1 min-w-0">
-      <div class="fw-semibold text-truncate">{{ m.lost_item.item_name }} <i class="bi bi-arrow-left-right mx-1 text-muted"></i> {{ m.found_item.item_name }}</div>
+      <div class="fw-semibold text-truncate">{{ m.lost_item.item_name }} <i class="bi bi-arrow-left-right mx-1 text-muted"></i> {{ m.found_item.item_name if can_see_found(m.found_item) else 'Found ' ~ m.found_item.category_label }}</div>
       <div class="meta">{{ 'Your lost item' if mine_lost else 'Your found item' }} · {{ m.status_label }}</div>
     </div>
     {{ level_badge(m.level) }}
