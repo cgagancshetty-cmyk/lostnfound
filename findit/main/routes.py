@@ -6,6 +6,7 @@ from ..decorators import student_required
 from ..extensions import db
 from ..models import CommunityAlert, FoundItem, LostItem, Match, Notification, Status
 from ..services.queries import user_matches_query
+from ..services.verification import can_see_found
 
 bp = Blueprint("main", __name__)
 
@@ -76,27 +77,38 @@ def read_all_notifications():
     return redirect(url_for("main.notifications"))
 
 
-def can_view_photo(user, filename):
-    """Photos are private: visible to the reporter, admins, and the other
-    party of a match involving that report."""
-    if user.is_admin:
-        return True
+def photo_to_send(user, filename):
+    """Which stored file this user may see for a photo name, or None.
+
+    * lost photos: the owner, admins and the finder of a matched item;
+    * found photos: the finder and admins see the original; a student who
+      proved ownership (or whose claim was accepted) sees the copy with any
+      text blurred; nobody else sees it at all.
+    """
     lost = LostItem.query.filter_by(image_filename=filename).first()
     if lost:
-        if lost.user_id == user.id:
-            return True
-        return lost.matches.join(FoundItem).filter(FoundItem.user_id == user.id).count() > 0
+        if user.is_admin or lost.user_id == user.id:
+            return filename
+        matched = lost.matches.join(FoundItem).filter(FoundItem.user_id == user.id).count() > 0
+        return filename if matched else None
     found = FoundItem.query.filter_by(image_filename=filename).first()
     if found:
-        if found.user_id == user.id:
-            return True
-        return found.matches.join(LostItem).filter(LostItem.user_id == user.id).count() > 0
-    return False
+        if user.is_admin or found.user_id == user.id:
+            return filename
+        if not can_see_found(found, user):
+            return None
+        if found.ocr_text:     # text on the photo: only ever the blurred copy
+            return found.blurred_filename or None
+        return filename
+    return None
 
 
 @bp.route("/uploads/<path:filename>")
 @login_required
 def uploaded_file(filename):
-    if "/" in filename or "\\" in filename or not can_view_photo(current_user, filename):
+    if "/" in filename or "\\" in filename:
         abort(404)
-    return send_from_directory(current_app.config["UPLOAD_FOLDER"], filename)
+    to_send = photo_to_send(current_user, filename)
+    if to_send is None:
+        abort(404)
+    return send_from_directory(current_app.config["UPLOAD_FOLDER"], to_send)

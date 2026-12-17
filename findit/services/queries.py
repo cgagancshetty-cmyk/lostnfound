@@ -19,5 +19,6 @@ def user_matches_query(user, statuses=MatchStatus.ACTIVE, min_level=("high", "po
     if statuses:
         q = q.filter(Match.status.in_(statuses))
     if min_level:
-        q = q.filter(Match.level.in_(min_level))
+        # low-similarity pairs only appear once a student claimed the item from search
+        q = q.filter(or_(Match.level.in_(min_level), Match.status != MatchStatus.SUGGESTED))
     return q

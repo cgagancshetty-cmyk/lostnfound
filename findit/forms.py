@@ -87,6 +87,10 @@ class FoundItemForm(FlaskForm):
                                 render_kw={"rows": 3})
     handover_point = StringField("Where is the item now? (optional)", validators=[Optional(), Length(max=150)],
                                  render_kw={"placeholder": "e.g. With me / handed to security office"})
+    finder_note = TextAreaField("Anything only the owner would know? (private, optional)",
+                                validators=[Optional(), Length(max=500)],
+                                render_kw={"rows": 2, "placeholder": "e.g. Spider-Man keychain, a name written inside the cap, "
+                                                                    "a sticker on the back"})
     alert_id = IntegerField(validators=[Optional()])
     submit = SubmitField("Submit found report")
 
@@ -113,8 +117,9 @@ class SightingForm(FlaskForm):
 
 
 class ClaimForm(FlaskForm):
-    proof = TextAreaField("Proof of ownership", validators=[DataRequired(), Length(5, 1000)],
-                          render_kw={"rows": 3, "placeholder": "Describe something only the owner would know (sticker, scratch, contents, lock screen…)"})
+    proof = TextAreaField("Describe your item", validators=[DataRequired(), Length(5, 400)],
+                          render_kw={"rows": 3, "placeholder": "What is attached to it or printed on it? Keychain, "
+                                                               "stickers, logo, tag colour, a name or number written on it…"})
     submit = SubmitField("Send claim request")
 
 

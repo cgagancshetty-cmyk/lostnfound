@@ -78,6 +78,10 @@ def _register_template_helpers(app):
         return {"unread_count": unread, "Status": Status, "MatchStatus": MatchStatus,
                 "CATEGORY_LABELS": CATEGORY_LABELS}
 
+    from .services.verification import can_see_found
+    # templates ask "may this student see the found item?" before showing its photo or details
+    app.jinja_env.globals["can_see_found"] = lambda found: can_see_found(found, current_user)
+
     @app.template_filter("dt")
     def format_datetime(value, fmt="%d %b %Y, %I:%M %p"):
         return value.strftime(fmt) if value else "—"

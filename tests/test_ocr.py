@@ -30,8 +30,12 @@ class FakeReader:
         self.calls = 0
 
     def read(self, path):
+        return self.read_detailed(path)[0]
+
+    def read_detailed(self, path):
         self.calls += 1
-        return self.text
+        # one text box across the middle of the photo
+        return self.text, ([(0.1, 0.4, 0.9, 0.6)] if self.text else [])
 
 
 @pytest.fixture

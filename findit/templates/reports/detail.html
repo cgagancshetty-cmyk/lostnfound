@@ -32,6 +32,32 @@
         {% endif %}
         <dt class="col-5">Reported</dt><dd class="col-7">{{ item.created_at|dt }}</dd>
       </dl>
+      {% if kind == 'found' %}
+        <div class="border rounded-3 p-3 mt-3 small">
+          <div class="fw-bold mb-1"><i class="bi bi-shield-lock me-1"></i>Hidden details (proof of ownership)</div>
+          <p class="text-muted mb-2">Never shown to people who claim this item: they must describe these themselves before they can see the photo.</p>
+          {% for d in item.visual_details %}
+            <form method="post" action="{{ url_for('reports.update_hidden_details', item_id=item.id) }}" class="d-flex align-items-center gap-2 mb-1">{{ ui.csrf() }}
+              <input type="hidden" name="remove" value="{{ d.label }}">
+              <span><i class="bi bi-eye me-1 text-primary"></i>{{ d.label }} {{ {'character': 'keychain / picture', 'logo': 'logo', 'tag': 'tag / lanyard'}[d.group] }}
+                <span class="text-muted">(seen by AI, {{ (d.confidence * 100)|round|int }}% sure)</span></span>
+              <button class="btn btn-link btn-sm p-0 text-danger" type="submit" title="Remove if this is wrong">Wrong? Remove</button>
+            </form>
+          {% endfor %}
+          {% if item.ocr_text %}<div class="mb-1"><i class="bi bi-fonts me-1 text-primary"></i>Text on the item (blurred in the photo others see)</div>{% endif %}
+          {% if not item.visual_details and not item.ocr_text and not item.finder_note %}
+            <div class="text-muted mb-1">The AI found nothing special on the photo. Add a private note so the owner can prove the item is theirs.</div>
+          {% endif %}
+          {% if item.user_id == current_user.id %}
+          <form method="post" action="{{ url_for('reports.update_hidden_details', item_id=item.id) }}" class="mt-2">{{ ui.csrf() }}
+            <label class="form-label small mb-1" for="finder_note">Your private note (only the owner would know)</label>
+            <textarea id="finder_note" name="finder_note" maxlength="500" rows="2" class="form-control form-control-sm"
+              placeholder="e.g. Spider-Man keychain, a name written inside the cap">{{ item.finder_note or '' }}</textarea>
+            <button class="btn btn-sm btn-outline-primary mt-2" type="submit">Save note</button>
+          </form>
+          {% elif item.finder_note %}<div><strong>Finder's note:</strong> {{ item.finder_note }}</div>{% endif %}
+        </div>
+      {% endif %}
       {% if kind == 'lost' and item.alert %}
         <div class="alert {{ 'alert-danger' if item.alert.is_active else 'alert-secondary' }} small mt-3 mb-0">
           <i class="bi bi-megaphone me-1"></i>Community alert {{ 'is live' if item.alert.is_active else 'is closed' }}: “{{ item.alert.message }}”

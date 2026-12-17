@@ -91,6 +91,7 @@ main { flex: 1; }
   display: grid; place-items: center; color: #94a3b8; font-size: 1.5rem; }
 .item-photo { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: .9rem; background: #eef2f7;
   display: grid; place-items: center; color: #94a3b8; font-size: 3rem; }
+.locked-photo { background: repeating-linear-gradient(45deg, #eef2f7, #eef2f7 12px, #e6ebf3 12px, #e6ebf3 24px); }
 .item-row { display: flex; gap: .9rem; align-items: center; padding: .85rem 1.25rem; border-bottom: 1px solid var(--fi-border); color: inherit; text-decoration: none; }
 .item-row:last-child { border-bottom: 0; }
 .item-row:hover { background: #fafbff; }

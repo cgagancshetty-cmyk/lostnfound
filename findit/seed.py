@@ -36,6 +36,10 @@ ADDED_COLUMNS = [
     ("lost_items", "ocr_text", "TEXT"),
     ("found_items", "ocr_text", "TEXT"),
     ("matches", "ocr_score", "FLOAT"),
+    ("matches", "claim_check", "VARCHAR(20)"),
+    ("found_items", "finder_note", "TEXT"),
+    ("found_items", "visual_details_json", "TEXT"),
+    ("found_items", "blurred_filename", "VARCHAR(120)"),
 ]
 
 

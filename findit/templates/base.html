@@ -34,7 +34,8 @@
           <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'reports.report_lost' }}" href="{{ url_for('reports.report_lost') }}">Report Lost</a></li>
           <li class="nav-item"><a class="nav-link {{ 'active' if ep == 'reports.report_found' }}" href="{{ url_for('reports.report_found') }}">Report Found</a></li>
           <li class="nav-item"><a class="nav-link {{ 'active' if ep in ('reports.my_reports', 'reports.lost_detail', 'reports.found_detail') }}" href="{{ url_for('reports.my_reports') }}">My Reports</a></li>
-          <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('matches.') }}" href="{{ url_for('matches.list_matches') }}">Matches</a></li>
+          <li class="nav-item"><a class="nav-link {{ 'active' if ep in ('matches.search', 'matches.claim_from_search') }}" href="{{ url_for('matches.search') }}">Search</a></li>
+          <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('matches.') and ep not in ('matches.search', 'matches.claim_from_search') }}" href="{{ url_for('matches.list_matches') }}">Matches</a></li>
           <li class="nav-item"><a class="nav-link {{ 'active' if ep.startswith('community.') }}" href="{{ url_for('community.alerts') }}">Community Alerts</a></li>
         {% endif %}
         </ul>
