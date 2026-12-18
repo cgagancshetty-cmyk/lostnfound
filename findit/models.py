@@ -207,7 +207,9 @@ class ReportMixin(TimestampMixin):
 
     @property
     def location_name(self):
-        return self.location.name if self.location else (self.location_detail or "Unknown location")
+        if self.location:
+            return self.location.name
+        return self.location_detail or "Somewhere on campus (not sure where)"
 
     def get_text_embedding(self):
         if self.text_embedding is None:

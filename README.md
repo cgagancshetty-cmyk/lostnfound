@@ -37,7 +37,7 @@ juice corner", and phone numbers end up shared with strangers.
 
 | Area | What you can do |
 |------|-----------------|
-| Students | Register/login · report lost **and** found items with **zero-effort AI suggestions**: just a photo, place and time; the AI fills in category, colour, material, type, lid/strap, shape and a description (all editable, description optional) · big phone photos are shrunk in the browser before upload · private identifying details · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
+| Students | Register/login · report lost **and** found items with **zero-effort AI suggestions**: just a photo, place and time; the AI fills in category, colour, material, type, lid/strap, shape and a description (all editable, description optional) · big phone photos are shrunk in the browser before upload · location optional for lost items ("Not sure") · private identifying details · My Reports · Potential Matches · Notifications · Community Alerts · mark recovered / withdraw |
 | AI matching | Runs automatically on every new lost **and** found report · hybrid score of 6 components, plus **text read from the photo** (names and roll numbers on ID cards, brands) · missing info handled by re-normalising weights · configurable weights & thresholds · explanations · duplicate-report detection |
 | Proof of ownership | Found items keep **hidden details** that possible owners never see: a keychain character, car logo or tag colour that CLIP sees on the photo, the text read on it, and a private note from the finder. Photo, name and description stay **locked** until the claimant describes a hidden detail correctly (3 attempts, one guess per kind of detail, 10 wrong attempts per day). Names and numbers on found photos are **blurred** for everyone except the finder and admins |
 | Smart search | "airpods", "purse", "car key" → FindIT understands the meaning, picks the category and lists found items showing only category, place and date. "This might be mine" asks for a description first |
@@ -152,7 +152,9 @@ score = 100 × Σ(weightᵢ × similarityᵢ) / Σ(weightᵢ)      for every ava
 ```
 
 Example: if one report has no photo, the image weight (30 %) is dropped and the others are scaled up
-(text becomes 35/70 = 50 %). Missing data neither helps nor hurts.
+(text becomes 35/70 = 50 %). Missing data neither helps nor hurts. The same applies to location: a student
+who doesn't know where they lost something picks **"Not sure – somewhere on campus"**, the location component is
+left out, and the match reasons say so.
 
 Raw cosine values of unrelated items are not 0 (≈0.1–0.2 for MiniLM, ≈0.5 for CLIP), so each backend's values are
 linearly rescaled to 0–1 (`RESCALE` in `text_processing.py` / `image_processing.py`) to make percentages readable.

@@ -198,6 +198,11 @@ out of 10,000 codes (0.05 %), then it locks and only the real owner, who is logg
 with `secrets` (not `random`), compared with `hmac.compare_digest`, works once, and never appears in a notification,
 so someone reading the owner's notifications doesn't get it. The match records who checked it and when.
 
+**Q: What if the student doesn't know where they lost it?**
+Location is optional on the lost form ("Not sure – somewhere on campus"). The location score is then missing, so it
+is left out and the other weights are re-normalised, exactly like a missing photo. The community alert says
+"missing on campus" and the match reasons say the location was left out.
+
 **Q: How does FindIT decide two places are "nearby"?**
 Every campus location belongs to a zone (Academic, Student Life, Sports, Hostel, Entrance). The same place scores 1,
 two places in the same zone 0.6, and different zones 0. It's simple to set up and explain; the trade-off is that two

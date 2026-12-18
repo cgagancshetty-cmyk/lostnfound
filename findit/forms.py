@@ -62,7 +62,7 @@ class LostItemForm(FlaskForm):
                                                                      "scratches, what was inside…"})
     colour = SelectField("Colour", choices=COLOUR_CHOICES, validators=[Optional()])
     brand = StringField("Brand (optional)", validators=[Optional(), Length(max=60)])
-    location_id = SelectField("Last seen location", coerce=int, validators=[InputRequired()])
+    location_id = SelectField("Last seen location (optional)", coerce=int, validators=[Optional()])
     location_detail = StringField("Location details (optional)", validators=[Optional(), Length(max=150)],
                                   render_kw={"placeholder": "e.g. 2nd floor, near the window"})
     lost_at = DateTimeLocalField("Approximate date and time", format="%Y-%m-%dT%H:%M",

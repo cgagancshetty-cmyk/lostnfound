@@ -23,6 +23,8 @@ from ..services.uploads import UploadError, allowed_extension, delete_image, ima
 
 bp = Blueprint("reports", __name__)
 
+NOT_SURE_LABEL = "Not sure – somewhere on campus"
+
 
 def _location_or_none(location_id):
     if not location_id:
@@ -161,13 +163,11 @@ def analyze_image():
 @student_required
 def report_lost():
     form = LostItemForm()
-    form.location_id.choices = location_choices()
+    # The owner may not know where it was lost: "Not sure" (id 0) is allowed.
+    form.location_id.choices = location_choices(placeholder_label=NOT_SURE_LABEL)
     if request.method == "GET":
         form.lost_at.data = datetime.now().replace(second=0, microsecond=0)
     if form.validate_on_submit():
-        if not form.location_id.data:
-            form.location_id.errors.append("Please choose where you last saw it.")
-            return render_template("reports/report_lost.html", form=form), 400
         try:
             filename = save_image(form.photo.data)
         except UploadError as exc:
