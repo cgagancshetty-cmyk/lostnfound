@@ -127,6 +127,14 @@ def test_attribute_detection_and_wording():
     assert attributes.clip_colour(np.ones(len(names), dtype=np.float32) / len(names) ** 0.5,
                                   "water_bottle", encode) is None
     assert attributes.clip_colour(None, "water_bottle", encode) is None
+    # less sure: CLIP may only choose between neutral colours (black/grey/silver/white)
+    headphones = {"black": 0.44, "beige": 0.125, "brown": 0.11, "grey": 0.08}
+    assert attributes.choose_colour(headphones, pixel_colour="grey") == "black"      # shading: black looked grey
+    assert attributes.choose_colour(headphones, pixel_colour="blue") is None         # pixels saw a real colour
+    assert attributes.choose_colour({"purple": 0.39, "black": 0.16}, "black") is None   # laptop on purple: keep black
+    assert attributes.choose_colour({"black": 0.40, "grey": 0.30}, "grey") is None       # not twice as sure
+    assert attributes.choose_colour({"blue": 0.6, "grey": 0.2}, "grey") == "blue"        # >= 50 %: always
+    assert attributes.choose_colour({}, "grey") is None
     # shape from the outline: a tall blue bar on a white background
     img = Image.new("RGB", (120, 120), "white")
     img.paste((30, 60, 200), (50, 10, 70, 110))

@@ -16,6 +16,7 @@ Real models, real photos (19 bottle photos from public Hugging Face datasets, 12
 | CLIP called tall bottles "short and wide" | shape from the outline instead: right on every clean outline |
 | clear plastic bottles were called glass | glass removed from the options |
 | pixel colour said grey for a black bottle, silver for white ones | CLIP colour when ≥ 50 % sure |
+| black JBL headphones (student's photo, floral background) shown as grey: CLIP said black at 44 %, below 50 % | CLIP may choose between neutral colours at ≥ 35 % and 2× its second answer; checked on 141 real photos: 3 changed, all correct |
 | a blank photo got a shape from the centre fallback | outline without centre fallback |
 | "with a screw cap, tall and slim" read badly | shape before "with …" phrases |
 

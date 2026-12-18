@@ -4,7 +4,10 @@
 analyse(photo):
     vec = CLIP(photo)
     category = zero-shot categories (>= 40 %)
-    colour = CLIP colour if >= 50 % sure else pixel colour
+    colour = CLIP colour if >= 50 % sure
+             else CLIP colour if pixel and CLIP colours are both neutral (black/grey/silver/white),
+                  CLIP >= 35 % and >= 2x its second answer
+             else pixel colour
     for group in ATTRIBUTES[category]:          # material, type, lid, strap ...
         p = softmax(100 * cos(vec, sentences of the group))
         keep best option if p >= 60 %

@@ -138,11 +138,40 @@ def detect(image_vector, category, encode_texts):
 
 COLOUR_NAMES = list(dict.fromkeys(name for name, _rgb in NAMED_COLOURS))
 COLOUR_CONFIDENCE = 0.5
+NEUTRAL_COLOURS = {"black", "grey", "silver", "white"}
+NEUTRAL_CONFIDENCE = 0.35    # enough to choose between neutral colours, see choose_colour()
 
 
-def clip_colour(image_vector, category, encode_texts):
+def choose_colour(probabilities, pixel_colour=None):
+    """Pick CLIP's colour from {colour: probability}, or None to keep the
+    pixel colour.
+
+    * CLIP is at least 50 % sure -> use it.
+    * Shading fools pixel counting between black, grey, silver and white
+      (matte black headphones under room light count as grey), but it still
+      tells a neutral colour from a coloured one. So when the pixels say a
+      neutral colour and CLIP's best answer is also neutral, CLIP may decide
+      at 35 % if it is twice as sure as its second answer. Measured on 141
+      real photos: this fixed 3 (black headphones, a black wallet, silver keys)
+      and broke none. Letting CLIP decide *any* colour at 35 % also turned
+      black laptops "purple" (screen and background), so that is not done.
+    """
+    ranked = sorted(probabilities.items(), key=lambda kv: kv[1], reverse=True)
+    if not ranked:
+        return None
+    best, p_best = ranked[0]
+    p_second = ranked[1][1] if len(ranked) > 1 else 0.0
+    if p_best >= COLOUR_CONFIDENCE:
+        return best
+    if (pixel_colour in NEUTRAL_COLOURS and best in NEUTRAL_COLOURS
+            and p_best >= NEUTRAL_CONFIDENCE and p_best >= 2 * p_second):
+        return best
+    return None
+
+
+def clip_colour(image_vector, category, encode_texts, pixel_colour=None):
     """Colour named by CLIP ("a photo of a black water bottle", "... a white
-    water bottle", ...), or None if it is not at least 50 % sure.
+    water bottle", ...), or None to keep the pixel colour (see choose_colour).
 
     Measured on real photos: counting pixels (detect_dominant_colour) was
     right for 1 of 10 bottles - shading made black look grey and white look
@@ -155,8 +184,7 @@ def clip_colour(image_vector, category, encode_texts):
     logits = (vectors @ np.asarray(image_vector, dtype=np.float32)) * 100.0
     probs = np.exp(logits - logits.max())
     probs /= probs.sum()
-    best = int(np.argmax(probs))
-    return COLOUR_NAMES[best] if probs[best] >= COLOUR_CONFIDENCE else None
+    return choose_colour(dict(zip(COLOUR_NAMES, (float(p) for p in probs))), pixel_colour)
 
 
 SHAPE_CATEGORIES = {"water_bottle"}
