@@ -278,19 +278,19 @@ def test_admin_users_locations_settings(client):
     client.post(f"/admin/users/{admin.id}/toggle")
     assert User.query.get(admin.id).is_enabled           # cannot disable yourself
 
-    client.post("/admin/locations", data={"name": "New Block", "zone": "Academic", "map_x": 10, "map_y": 20})
+    client.post("/admin/locations", data={"name": "New Block", "zone": "Academic"})
     from findit.models import CampusLocation
     new = CampusLocation.query.filter_by(name="New Block").one()
-    r = client.post("/admin/locations", data={"name": "Canteen", "zone": "Student Life", "map_x": 1, "map_y": 1})
+    r = client.post("/admin/locations", data={"name": "Canteen", "zone": "Student Life"})
     assert b"already exists" in r.data
-    client.post(f"/admin/locations?edit={new.id}", data={"name": "New Block 2", "zone": "Academic", "map_x": 5, "map_y": 5})
+    client.post(f"/admin/locations?edit={new.id}", data={"name": "New Block 2", "zone": "Academic"})
     assert CampusLocation.query.get(new.id).name == "New Block 2"
     client.post(f"/admin/locations/{new.id}/toggle")
     assert not CampusLocation.query.get(new.id).is_active
 
     settings = {"w_text": 50, "w_image": 20, "w_colour": 10, "w_category": 10, "w_location": 5, "w_time": 5, "w_ocr": 20,
                 "high_threshold": 85, "possible_threshold": 65, "store_threshold": 45, "duplicate_threshold": 90,
-                "location_max_distance_m": 800, "time_window_days": 20}
+                "time_window_days": 20}
     client.post("/admin/settings", data=settings)
     from findit.services.settings import get_settings
     s = get_settings()

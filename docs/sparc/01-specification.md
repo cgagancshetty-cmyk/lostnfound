@@ -48,7 +48,7 @@ Each criterion has an ID used in tests (`tests/`) and in the traceability matrix
 - **MATCH-1** `matching_engine.py` is independent of Flask and the database.
 - **MATCH-2** Text similarity uses Sentence-Transformer embeddings + cosine similarity; paraphrases ("wireless earbuds in a charging case" vs "Bluetooth earphones with a storage box") score meaningfully higher than unrelated items.
 - **MATCH-3** Image similarity uses a pretrained image-embedding model + cosine similarity.
-- **MATCH-4** Colour, category, location (distance on a campus grid) and time (lost→found interval) similarities are computed.
+- **MATCH-4** Colour, category, location (same place / same zone) and time (lost→found interval) similarities are computed.
 - **MATCH-5** Weighted score with default weights text 35 / image 30 / colour 10 / category 10 / location 10 / time 5; weights are admin-configurable.
 - **MATCH-6** Missing components (no photo, no colour, unknown location, category "other") are excluded and remaining weights re-normalised.
 - **MATCH-7** Levels: ≥ 80 high, 60–79 possible, < 60 low; thresholds admin-configurable.

@@ -22,7 +22,7 @@ from findit.demo_data import draw_item  # noqa: E402
 from findit.models import CATEGORY_LABELS  # noqa: E402
 from findit.seed import DEFAULT_LOCATIONS  # noqa: E402
 
-LOCATIONS = {name: LocationInfo(name, zone, x, y) for name, zone, x, y, _ in DEFAULT_LOCATIONS}
+LOCATIONS = {name: LocationInfo(name, zone) for name, zone, _ in DEFAULT_LOCATIONS}
 
 
 def to_features(entry, kind, now, image_encoder):

@@ -136,15 +136,13 @@ class User(UserMixin, TimestampMixin, db.Model):
 
 
 class CampusLocation(TimestampMixin, db.Model):
-    """A place on campus. map_x / map_y are approximate positions in metres on
-    a simple campus grid; they let the matching engine estimate distance."""
+    """A place on campus. Places in the same zone (area of campus) count as
+    nearby when the matching engine compares locations."""
     __tablename__ = "campus_locations"
 
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(100), unique=True, nullable=False)
     zone = db.Column(db.String(60), nullable=False, default="General")
-    map_x = db.Column(db.Float, nullable=False, default=0)
-    map_y = db.Column(db.Float, nullable=False, default=0)
     description = db.Column(db.String(255))
     is_active = db.Column(db.Boolean, nullable=False, default=True)
 

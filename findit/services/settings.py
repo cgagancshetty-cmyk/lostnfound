@@ -20,7 +20,6 @@ def _defaults():
         "possible_threshold": cfg["MATCH_POSSIBLE_THRESHOLD"],
         "store_threshold": cfg["MATCH_STORE_THRESHOLD"],
         "duplicate_threshold": cfg["DUPLICATE_THRESHOLD"],
-        "location_max_distance_m": cfg["LOCATION_MAX_DISTANCE_M"],
         "time_window_days": cfg["TIME_WINDOW_DAYS"],
     }
 
@@ -56,6 +55,5 @@ def match_config(settings=None):
         weights=s["weights"],
         high_threshold=float(s["high_threshold"]),
         possible_threshold=float(s["possible_threshold"]),
-        location_max_distance_m=float(s["location_max_distance_m"]),
         time_window_days=float(s["time_window_days"]),
     )

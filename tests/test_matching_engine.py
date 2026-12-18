@@ -11,15 +11,15 @@ import pytest
 
 from findit.ai import image_processing, text_processing
 from findit.ai.matching_engine import (ItemFeatures, LocationInfo, MatchConfig, MatchingEngine,
-                                       category_similarity, colour_similarity, location_similarity,
+                                       SAME_ZONE_SCORE, category_similarity, colour_similarity, location_similarity,
                                        time_similarity)
 from findit.demo_data import draw_item
 from tests.conftest import FakeSemanticEncoder
 
 NOW = datetime(2026, 12, 1, 12, 0)
-CANTEEN = LocationInfo("Canteen", "Student Life", 180, 280)
-JUICE = LocationInfo("Juice Corner", "Student Life", 220, 300)
-HOSTEL = LocationInfo("Boys Hostel", "Hostel", 650, 420)
+CANTEEN = LocationInfo("Canteen", "Student Life")
+JUICE = LocationInfo("Juice Corner", "Student Life")
+HOSTEL = LocationInfo("Boys Hostel", "Hostel")
 
 
 @pytest.fixture
@@ -174,13 +174,11 @@ def test_category_similarity():
 
 
 def test_location_similarity():
-    assert location_similarity(CANTEEN, CANTEEN, 600) == 1.0
-    near = location_similarity(CANTEEN, JUICE, 600)
-    far = location_similarity(CANTEEN, HOSTEL, 600)
-    assert near > 0.9 and far < near
-    same_zone_far = location_similarity(LocationInfo("A", "Z", 0, 0), LocationInfo("B", "Z", 5000, 0), 600)
-    assert same_zone_far == 0.5
-    assert location_similarity(None, CANTEEN, 600) is None
+    assert location_similarity(CANTEEN, CANTEEN) == 1.0
+    assert location_similarity(CANTEEN, JUICE) == SAME_ZONE_SCORE          # same zone: nearby
+    assert location_similarity(CANTEEN, HOSTEL) == 0.0                     # different zones
+    assert location_similarity(LocationInfo("A", ""), LocationInfo("B", "")) == 0.0   # no zone given
+    assert location_similarity(None, CANTEEN) is None
 
 
 def test_time_similarity():

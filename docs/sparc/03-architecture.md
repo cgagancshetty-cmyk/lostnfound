@@ -41,7 +41,7 @@ scripts/demo_matching.py   run the engine on sample_data/ without the web app
 | Table | Key columns | Relations / indexes |
 |-------|-------------|---------------------|
 | users | email (unique), password_hash, role, is_enabled | 1-N lost_items, found_items, notifications |
-| campus_locations | name (unique), zone, map_x, map_y, is_active | referenced by reports, alerts, sightings |
+| campus_locations | name (unique), zone, is_active | referenced by reports, alerts, sightings |
 | lost_items | item_name, category, description, colour, brand, lost_at, identifying_marks (private), image_filename, status, search_text, text/image embedding (+model id), needs_review, duplicate_of_id | FK user, location; idx category, status, lost_at |
 | found_items | same + found_at, handover_point, is_verified, ai_suggested_category, ai_confidence, ai_description, source_alert_id | FK user, verifier, location, alert |
 | matches | lost_item_id, found_item_id, score, level, 6 component scores, reasons_json, engine_info, status, claim_message | **UNIQUE(lost_item_id, found_item_id)**; idx score, status |
@@ -62,7 +62,7 @@ different spaces.
 ItemFeatures(report_id: int, kind: "lost"|"found", text: str, category: str|None, colour: str|None,
              location: LocationInfo|None, event_time: datetime|None,
              text_embedding: ndarray|None, image_embedding: ndarray|None, image_embedding_model: str|None)
-MatchConfig(weights: dict[str, float], high_threshold, possible_threshold, location_max_distance_m,
+MatchConfig(weights: dict[str, float], high_threshold, possible_threshold,
             time_window_days, time_grace_hours)
 MatchResult(lost_id, found_id, score: float 0-100, level: str, components: dict[str, float|None],
             used_weights: dict[str, float], reasons: list[dict], engine_info: str)

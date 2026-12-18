@@ -46,7 +46,7 @@ c.text     ← rescale(cos(text_vec_l, text_vec_f))     (TF-IDF cosine if no mod
 c.image    ← rescale(cos(img_l, img_f))  if both photos AND same embedding model else None
 c.colour   ← 1 same | 0.7 same family | 0.3 multicolour | 0 else | None if missing
 c.category ← 1 same | 0.5 related | 0 else | None if missing or "other"
-c.location ← 1 same | max(0, 1 − dist/max_dist), ≥0.5 if same zone | None if missing
+c.location ← 1 same place | 0.6 same zone | 0 different zone | None if missing
 c.time     ← 0 if found < lost − 24h ; 1 if ≤ 2 days ; linear → 0 at window_days
 
 available ← {k : c.k ≠ None and weight_k > 0}

@@ -88,7 +88,6 @@ class Config:
     MATCH_POSSIBLE_THRESHOLD = 60
     MATCH_STORE_THRESHOLD = 40      # pairs scoring below this are not stored at all
     DUPLICATE_THRESHOLD = 88        # same-type reports above this are flagged as duplicates
-    LOCATION_MAX_DISTANCE_M = 600   # beyond this distance location similarity is 0
     TIME_WINDOW_DAYS = 30           # found more than this many days after loss -> time score 0
 
     WTF_CSRF_TIME_LIMIT = None      # tokens valid for the whole session
