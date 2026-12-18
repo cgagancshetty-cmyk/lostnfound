@@ -11,7 +11,7 @@ Components (each scored 0..1):
     image     visual similarity of the photos (CLIP / handcrafted features)
     colour    same colour = 1, same colour family = 0.7
     category  same category = 1, related category = 0.5
-    location  distance between the two campus locations
+    location  same place = 1, same zone (area of campus) = 0.6, different zone = 0
     time      how soon after the loss the item was found
     ocr       "text on item": words read from the found photo (OCR) that
               match the owner's details, e.g. the name on an ID card
@@ -26,7 +26,6 @@ calibrated probability that the two items are the same object.
 This module is independent of Flask and the database: it only works with
 the plain ``ItemFeatures`` objects defined below. See scripts/demo_matching.py.
 """
-import math
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, List, Optional
@@ -76,9 +75,7 @@ RELATED_CATEGORIES = [
 @dataclass
 class LocationInfo:
     name: str
-    zone: str = ""
-    x: float = 0.0   # metres on the campus grid
-    y: float = 0.0
+    zone: str = ""   # area of campus, e.g. "Academic", "Hostel"
 
 
 @dataclass
@@ -104,7 +101,6 @@ class MatchConfig:
     weights: Dict[str, float] = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))
     high_threshold: float = 80
     possible_threshold: float = 60
-    location_max_distance_m: float = 600
     time_window_days: float = 30
     time_grace_hours: float = 24     # tolerate inaccurate times ("found" slightly before "lost")
 
@@ -159,22 +155,19 @@ def category_similarity(a, b):
     return 0.0
 
 
-def location_distance(a: LocationInfo, b: LocationInfo):
-    return math.hypot(a.x - b.x, a.y - b.y)
+SAME_ZONE_SCORE = 0.6     # different places in the same area of campus (e.g. Canteen and Juice Corner)
 
 
-def location_similarity(a: Optional[LocationInfo], b: Optional[LocationInfo], max_distance):
-    """1.0 for the same place, decreasing linearly with distance to 0 at
-    ``max_distance`` metres. Places in the same zone keep at least 0.5."""
+def location_similarity(a: Optional[LocationInfo], b: Optional[LocationInfo]):
+    """1.0 for the same place, SAME_ZONE_SCORE for two places in the same
+    zone (area of campus), 0.0 for places in different zones."""
     if a is None or b is None:
         return None
     if a.name == b.name:
         return 1.0
-    dist = location_distance(a, b)
-    score = max(0.0, 1.0 - dist / max_distance) if max_distance > 0 else 0.0
     if a.zone and a.zone == b.zone:
-        score = max(score, 0.5)
-    return round(score, 4)
+        return SAME_ZONE_SCORE
+    return 0.0
 
 
 def time_similarity(lost_time, found_time, window_days, grace_hours):
@@ -276,7 +269,7 @@ class MatchingEngine:
             "image": self._image_score(lost, found),
             "colour": colour_similarity(lost.colour, found.colour),
             "category": category_similarity(lost.category, found.category),
-            "location": location_similarity(lost.location, found.location, self.config.location_max_distance_m),
+            "location": location_similarity(lost.location, found.location),
             "time": time_similarity(lost.event_time, found.event_time,
                                     self.config.time_window_days, self.config.time_grace_hours),
             "ocr": text_on_item_score(lost, found),
@@ -314,8 +307,7 @@ class MatchingEngine:
                 "image": self._image_score(query, other),
                 "colour": colour_similarity(query.colour, other.colour),
                 "category": category_similarity(query.category, other.category),
-                "location": location_similarity(query.location, other.location,
-                                                self.config.location_max_distance_m),
+                "location": location_similarity(query.location, other.location),
                 "time": symmetric_time_similarity(query.event_time, other.event_time,
                                                   self.config.time_window_days),
             }
@@ -380,12 +372,11 @@ def explain(components, lost: ItemFeatures, found: ItemFeatures):
     if loc is not None:
         if loc == 1.0:
             add("location", f"Reported at the same location ({lost.location.name}).", True)
-        elif loc >= 0.4:
-            dist = location_distance(lost.location, found.location)
+        elif loc > 0:
             add("location", f"Nearby reported locations ({lost.location.name} and "
-                            f"{found.location.name}, about {int(round(dist, -1))} m apart).", True)
+                            f"{found.location.name}, both in the {lost.location.zone} area).", True)
         else:
-            add("location", f"Reported locations are far apart ({lost.location.name} and "
+            add("location", f"Reported in different areas of campus ({lost.location.name} and "
                             f"{found.location.name}).", False)
 
     o = components.get("ocr")

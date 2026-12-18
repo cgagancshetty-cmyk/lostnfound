@@ -264,7 +264,6 @@ def locations():
                 loc = CampusLocation()
                 db.session.add(loc)
             loc.name, loc.zone = name, form.zone.data.strip()
-            loc.map_x, loc.map_y = form.map_x.data, form.map_y.data
             loc.description = (form.description.data or "").strip() or None
             log_activity("location_saved", name, current_user.id)
             db.session.commit()
@@ -296,7 +295,7 @@ def settings():
         for comp in COMPONENTS:
             getattr(form, f"w_{comp}").data = round(current["weights"][comp] * 100, 1)
         for key in ("high_threshold", "possible_threshold", "store_threshold", "duplicate_threshold",
-                    "location_max_distance_m", "time_window_days"):
+                    "time_window_days"):
             getattr(form, key).data = int(current[key])
     if form.validate_on_submit():
         # Stored as typed (35 -> 0.35). Weights are relative: the engine
@@ -308,7 +307,6 @@ def settings():
             "possible_threshold": form.possible_threshold.data,
             "store_threshold": form.store_threshold.data,
             "duplicate_threshold": form.duplicate_threshold.data,
-            "location_max_distance_m": form.location_max_distance_m.data,
             "time_window_days": form.time_window_days.data,
         })
         log_activity("settings_updated", ", ".join(f"{k}={v:.2f}" for k, v in weights.items()), current_user.id)

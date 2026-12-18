@@ -145,8 +145,7 @@ def to_features(report):
 
     loc = None
     if report.location is not None:
-        loc = LocationInfo(name=report.location.name, zone=report.location.zone or "",
-                           x=report.location.map_x or 0, y=report.location.map_y or 0)
+        loc = LocationInfo(name=report.location.name, zone=report.location.zone or "")
     return ItemFeatures(
         report_id=report.id, kind=report.kind, text=report.search_text,
         category=report.category, colour=report.colour, location=loc,

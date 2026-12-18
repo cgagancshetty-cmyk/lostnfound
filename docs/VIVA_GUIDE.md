@@ -76,17 +76,17 @@ because a card with someone else's name drops to "low", and students never see l
 |-----------|------|-----------------|
 | Colour | same 1 · same family (navy~blue) 0.7 · else 0 | black = black → **1.0** |
 | Category | same 1 · related (earphones~electronics) 0.5 · else 0 | **1.0** |
-| Location | `1 − distance / 600 m`, same zone ≥ 0.5 | Canteen (180, 280) to Juice Corner (220, 300): √(40² + 20²) = 44.7 m → 1 − 44.7/600 = **0.93** |
+| Location | same place 1 · same zone 0.6 · different zone 0 | Canteen and Juice Corner are both in the *Student Life* zone → **0.6** |
 | Time | found ≤ 2 days after loss → 1, then falls to 0 at 30 days; found >24 h *before* the loss → 0 | 7 hours later → **1.0** |
 
 ## 5. Worked example — the final score
 
 Components for *Wireless earbuds* (lost) vs *Bluetooth earphones* (found):
-text 0.88 · image 1.00 · colour 1 · category 1 · location 0.93 · time 1
+text 0.88 · image 1.00 · colour 1 · category 1 · location 0.6 · time 1
 
 ```
-score = 0.35×0.88 + 0.30×1.00 + 0.10×1 + 0.10×1 + 0.10×0.93 + 0.05×1
-      = 0.308   + 0.300    + 0.100  + 0.100  + 0.093     + 0.050   = 0.951 → 95 %  (High similarity)
+score = 0.35×0.88 + 0.30×1.00 + 0.10×1 + 0.10×1 + 0.10×0.6 + 0.05×1
+      = 0.308   + 0.300    + 0.100  + 0.100  + 0.060    + 0.050   = 0.918 → 92 %  (High similarity)
 ```
 
 ### Missing photo → weights are re-normalised
@@ -95,7 +95,7 @@ If the finder uploaded **no photo**, the image component is unknown. Treating it
 unfairly, so we leave it out and divide by the weights that are left (0.70):
 
 ```
-score = (0.308 + 0.100 + 0.100 + 0.093 + 0.050) / 0.70 = 0.651 / 0.70 = 0.93 → 93 %
+score = (0.308 + 0.100 + 0.100 + 0.060 + 0.050) / 0.70 = 0.618 / 0.70 = 0.88 → 88 %
 ```
 
 In code: `MatchingEngine.combine()` builds `available = {k: w for k, w in weights.items() if components[k] is not None}`
@@ -120,7 +120,7 @@ Admins can change weights and thresholds on the Settings page.
 
 ## 7. Likely viva questions
 
-**Q: Is 95 % the probability that it's the same item?**
+**Q: Is 92 % the probability that it's the same item?**
 No. It's a weighted similarity score for ranking. It isn't calibrated on real outcomes, which is why ownership is
 confirmed in the claim step with a private detail only the owner knows.
 
@@ -197,6 +197,11 @@ It protects one moment: handing the item to a person standing in front of you. T
 out of 10,000 codes (0.05 %), then it locks and only the real owner, who is logged in, can make a new one. It is made
 with `secrets` (not `random`), compared with `hmac.compare_digest`, works once, and never appears in a notification,
 so someone reading the owner's notifications doesn't get it. The match records who checked it and when.
+
+**Q: How does FindIT decide two places are "nearby"?**
+Every campus location belongs to a zone (Academic, Student Life, Sports, Hostel, Entrance). The same place scores 1,
+two places in the same zone 0.6, and different zones 0. It's simple to set up and explain; the trade-off is that two
+neighbouring buildings in different zones count as far apart, so the admin should group places sensibly.
 
 **Q: How would it scale?**
 Matching is O(n) per new report with cached vectors, which is fine for thousands of reports. For a big university

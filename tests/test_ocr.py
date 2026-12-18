@@ -14,7 +14,7 @@ from findit.ai.matching_engine import ItemFeatures, MatchConfig, MatchingEngine
 from findit.ai import image_processing, text_processing
 from findit.demo_data import draw_item
 from findit.extensions import db
-from findit.models import FoundItem, Match, User
+from findit.models import CampusLocation, FoundItem, Match, User
 from findit.seed import ensure_database
 
 CARD_TEXT = "ABC INSTITUTE OF TECHNOLOGY STUDENT IDENTITY CARD Name: RAHUL SHARMA Roll No: 23C5045 Dept: CSE"
@@ -186,6 +186,19 @@ def test_old_database_gets_new_columns(app):
     columns = {c["name"] for c in db.inspect(db.engine).get_columns("matches")}
     assert "ocr_score" in columns
     assert User.query.count() == 0
+
+
+def test_old_database_loses_map_coordinates(app):
+    """Databases created before the X/Y coordinates were removed: the old
+    NOT NULL columns are dropped, so new campus locations can still be saved."""
+    db.session.execute(db.text("ALTER TABLE campus_locations ADD COLUMN map_x FLOAT NOT NULL DEFAULT 0"))
+    db.session.execute(db.text("ALTER TABLE campus_locations ADD COLUMN map_y FLOAT NOT NULL DEFAULT 0"))
+    db.session.commit()
+    ensure_database()
+    columns = {c["name"] for c in db.inspect(db.engine).get_columns("campus_locations")}
+    assert "map_x" not in columns and "map_y" not in columns
+    db.session.add(CampusLocation(name="New Block", zone="Academic"))
+    db.session.commit()
 
 
 # --- Real model (runs only when EasyOCR and its models are available) --------

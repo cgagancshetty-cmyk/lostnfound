@@ -44,7 +44,7 @@ juice corner", and phone numbers end up shared with strangers.
 | Search by photo | Upload an older photo of your own item on *Search*: open found items are ranked by how similar their photos look (same image model as matching). Results still show only category, place, date and a coarse "Looks similar / very similar" label, never the found photo; your photo is not saved |
 | Safe handover | Claim with proof of ownership (checked automatically) → finder accepts/rejects → in-app messages (owner/finder shown by role only) → the owner gets a **one-time 4-digit handover code** → the finder, or an admin at the security desk (*Admin → Matches → Handover desk*), enters it before giving the item back (5 wrong codes lock it until the owner makes a new one). The owner can still confirm "I received my item" |
 | Community | Anonymous alerts for unfound items (contact details stripped) · "I saw something" sightings without claiming · "I found it" pre-fills the found form · new found reports are matched against every open lost report |
-| Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations with map coordinates · matching weights/thresholds · re-run matching · activity log · AI model status |
+| Admin | Dashboard with stats and Chart.js charts · manage/verify/flag/close/reopen reports · all matches incl. low similarity · enable/disable users · campus locations grouped into zones · matching weights/thresholds · re-run matching · activity log · AI model status |
 | Security | Werkzeug password hashing · CSRF on every form · role-based access · server-side validation · upload whitelist + content check + size limit + random names + EXIF stripping · permission-checked photo serving · open-redirect protection · secrets from `.env` |
 
 ## 4. System architecture
@@ -106,7 +106,7 @@ docs/sparc/               SPARC phase documents
 | Table | Purpose | Important columns |
 |-------|---------|-------------------|
 | `users` | students & admins | `email` (unique), `password_hash`, `role`, `is_enabled` |
-| `campus_locations` | places on campus | `name` (unique), `zone`, `map_x`, `map_y` (metres) |
+| `campus_locations` | places on campus | `name` (unique), `zone` (area of campus, e.g. Academic, Hostel) |
 | `lost_items` | lost reports | `user_id` FK, `category`, `description`, `colour`, `location_id` FK, `lost_at`, `identifying_marks` (private), `image_filename`, `ocr_text` (private), `status`, `search_text`, cached `text_embedding` / `image_embedding` + model ids, `needs_review` |
 | `found_items` | found reports | same + `found_at`, `handover_point`, `is_verified`, `ai_suggested_category`, `ai_confidence`, `source_alert_id`, private `finder_note`, `visual_details_json` (hidden details) and `blurred_filename` |
 | `matches` | AI results | `lost_item_id` FK, `found_item_id` FK, **unique pair**, `score`, `level`, 6 component scores + `ocr_score`, `reasons_json`, `status` (claim workflow), `claim_message`, `claim_check` (verified / not_verified / cannot_check), `handover_code`, `handover_attempts`, `handed_over_at`, `handed_over_by_id` FK |
@@ -141,7 +141,7 @@ For each pair, six similarities between 0 and 1 are computed, plus a seventh whe
 | Image | cosine similarity of the image embeddings | 30 % |
 | Colour | same colour 1 · same family (navy/blue, grey/silver…) 0.7 · multicolour 0.3 · else 0 | 10 % |
 | Category | same 1 · related (earphones/electronics…) 0.5 · else 0 | 10 % |
-| Location | same place 1 · linear decrease with distance to 0 at 600 m · same zone ≥ 0.5 | 10 % |
+| Location | same place 1 · same zone (area of campus) 0.6 · different zone 0 | 10 % |
 | Time | found ≤ 2 days after loss 1 · linear decrease to 0 at 30 days · found > 24 h *before* loss 0 | 5 % |
 | Text on item | words read from the found photo that match the owner (see below) | +35 (extra) |
 
@@ -164,7 +164,7 @@ linearly rescaled to 0–1 (`RESCALE` in `text_processing.py` / `image_processin
 | < 60 | Low similarity | stored (≥ 40) for admins only |
 
 Each match stores human-readable reasons, e.g. *"Similar item descriptions. Same colour (black). Same category.
-Nearby reported locations (Canteen and Juice Corner, about 40 m apart)."*
+Nearby reported locations (Canteen and Juice Corner, both in the Student Life area)."*
 
 > ⚠️ The score is a **similarity ranking**, not a calibrated probability that two items are the same object.
 > Ownership is confirmed by the owner's proof in the claim workflow.
@@ -404,10 +404,10 @@ category guess and colour for each photo, and whether same-object pairs score hi
 
 | Pair (demo data) | Score |
 |------------------|------:|
-| Wireless earbuds ↔ Bluetooth earphones | 95 % high |
+| Wireless earbuds ↔ Bluetooth earphones | 92 % high |
 | Steel water bottle ↔ Water bottle | 99.7 % high |
-| Scientific calculator ↔ Calculator (no photo on one side) | 98 % high |
-| Best *wrong* pair (bottle ↔ earphones) | 46 % low |
+| Scientific calculator ↔ Calculator (no photo on one side) | 94 % high |
+| Best *wrong* pair (bottle ↔ earphones) | 39 % low |
 | Student ID card ↔ anything (app demo data, no card found yet) | ≤ 35 %, stays active with an alert |
 | Priya's ID card ↔ found card with her name (photo, real OCR) | 90.7 % high |
 | Priya's ID card ↔ found card with another student's name | 57.3 % low |
@@ -436,7 +436,8 @@ example, the code path of a submission, likely questions with answers, and a fiv
 - OCR reads clear printed text well; blurry photos, handwriting and tiny serial numbers are often misread, and an
   unreadable photo simply adds no evidence. A name that matches is strong evidence, not proof.
 - The handcrafted image fallback is fooled by objects of similar colour and shape, and suggests no categories.
-- Location similarity uses approximate coordinates that an admin enters; it is not GPS.
+- Location similarity only knows zones: two places in the same zone count as equally near, however far apart
+  they really are, and neighbouring places in different zones score 0. Admins should group places sensibly.
 - Matching runs synchronously when a report is submitted: fine for thousands of reports, not for very large scale.
 - No e-mail/SMS notifications (in-app only) and no database migrations (reset the DB after changing models).
 - The first photo analysis after starting the server is slow while the model loads (5–30 s).

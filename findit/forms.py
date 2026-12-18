@@ -165,8 +165,6 @@ class MessageForm(FlaskForm):
 class LocationForm(FlaskForm):
     name = StringField("Name", validators=[DataRequired(), Length(2, 100)])
     zone = StringField("Zone / area", validators=[DataRequired(), Length(2, 60)])
-    map_x = FloatField("Map X (metres)", validators=[InputRequired(), NumberRange(-10000, 10000)])
-    map_y = FloatField("Map Y (metres)", validators=[InputRequired(), NumberRange(-10000, 10000)])
     description = StringField("Description", validators=[Optional(), Length(max=255)])
     submit = SubmitField("Save location")
 
@@ -183,7 +181,6 @@ class SettingsForm(FlaskForm):
     possible_threshold = IntegerField("Possible match threshold", validators=[InputRequired(), NumberRange(1, 100)])
     store_threshold = IntegerField("Minimum score to store", validators=[InputRequired(), NumberRange(0, 100)])
     duplicate_threshold = IntegerField("Duplicate detection threshold", validators=[InputRequired(), NumberRange(50, 100)])
-    location_max_distance_m = IntegerField("Location distance limit (m)", validators=[InputRequired(), NumberRange(50, 10000)])
     time_window_days = IntegerField("Time window (days)", validators=[InputRequired(), NumberRange(3, 365)])
     submit = SubmitField("Save settings")
 
