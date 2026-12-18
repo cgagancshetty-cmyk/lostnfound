@@ -361,6 +361,25 @@ Open **http://127.0.0.1:5000**. `seed-demo` is optional: it creates demo account
 
 Other commands: `flask rematch` (re-run matching for all open reports), `flask reset-db` (delete everything).
 
+### Sharing FindIT on the internet (Cloudflare quick tunnel)
+
+FindIT keeps running on your laptop (full AI, data stays in `instance/`); a free Cloudflare tunnel gives a temporary
+**https** link that forwards visitors to it. No Cloudflare account is needed.
+
+1. Install the tunnel program once (PowerShell): `winget install --id Cloudflare.cloudflared`, then open a new window.
+2. Give the admin your own password (the demo one is printed above):
+   `.\venv\Scripts\flask create-admin --email admin@college.edu`
+3. Double-click **`run_windows_public.bat`**. It checks that no admin uses the demo password, starts FindIT with
+   debug mode **off** on the Waitress server, and opens a second window, "FindIT public link", showing a link ending
+   in `.trycloudflare.com`. Share that link.
+4. To go offline, close both windows.
+
+Limits: the link only works while the laptop is on and both windows are open, and it is **new every time** (a fixed
+link needs a Cloudflare account and your own domain). Anyone with the link can register, and the demo students'
+password is public, so delete or change demo accounts before sharing widely. Get your college's permission before
+real students' names, photos and ID cards go online. Never point a tunnel at `run_windows.bat`: it runs in debug
+mode, whose error page would let visitors run commands on your laptop.
+
 ## 11. Creating an admin account
 
 ```bash

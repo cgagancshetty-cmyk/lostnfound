@@ -103,3 +103,14 @@ def test_cli_create_admin(app):
     assert User.query.filter_by(email="boss@college.edu").first().is_admin
     weak = runner.invoke(args=["create-admin", "--email", "b2@college.edu", "--name", "B", "--password", "weak"])
     assert weak.exit_code != 0
+
+
+def test_cli_security_check_blocks_demo_admin_password(app):
+    """Going public (run_windows_public.bat) stops while an admin uses the demo password."""
+    runner = app.test_cli_runner()
+    runner.invoke(args=["create-admin", "--email", "boss@college.edu", "--name", "Boss", "--password", "Admin12345"])
+    blocked = runner.invoke(args=["security-check"])
+    assert blocked.exit_code != 0 and "boss@college.edu" in blocked.output
+    runner.invoke(args=["create-admin", "--email", "boss@college.edu", "--name", "Boss", "--password", "Better2026x"])
+    ok = runner.invoke(args=["security-check"])
+    assert ok.exit_code == 0 and "passed" in ok.output

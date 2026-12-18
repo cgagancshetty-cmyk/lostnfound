@@ -6,6 +6,7 @@
     flask seed-demo        add demo students and reports (with photos)
     flask download-models  download/cache the AI models in advance
     flask rematch          re-run the AI matching for all open reports
+    flask security-check   refuse to go public while an admin uses a demo password
 """
 import getpass
 
@@ -79,3 +80,25 @@ def register_cli(app):
         from .services.matching_service import rematch_all
         n = rematch_all()
         click.echo(f"Matching finished: {n} match records created/updated.")
+
+    @app.cli.command("security-check")
+    def security_check():
+        """Before sharing FindIT on the internet: an admin must not use the demo
+        password (it is printed in the README). Students still on the demo
+        password are only listed."""
+        from .demo_data import ADMIN_PASSWORD, DEMO_PASSWORD
+        from .models import User
+        bad_admins, demo_students = [], []
+        for user in User.query.all():
+            if user.is_admin and user.check_password(ADMIN_PASSWORD):
+                bad_admins.append(user.email)
+            elif not user.is_admin and user.check_password(DEMO_PASSWORD):
+                demo_students.append(user.email)
+        if demo_students:
+            click.echo("Note: these demo students use the public demo password: " + ", ".join(demo_students))
+        if bad_admins:
+            raise click.ClickException(
+                "These admins still use the demo password, so anyone could open the admin panel: "
+                + ", ".join(bad_admins) + "\nChange it first:  flask create-admin --email " + bad_admins[0])
+        click.echo("Security check passed: no admin uses the demo password.")
+
