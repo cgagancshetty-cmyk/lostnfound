@@ -379,6 +379,9 @@ def explain(components, lost: ItemFeatures, found: ItemFeatures):
             add("location", f"Reported in different areas of campus ({lost.location.name} and "
                             f"{found.location.name}).", False)
 
+    if loc is None and lost.location is None:
+        add("location", "Location left out: the owner is not sure where it was lost.", None)
+
     o = components.get("ocr")
     if o is not None:
         # Never mention the words themselves: they may be a name or roll number.

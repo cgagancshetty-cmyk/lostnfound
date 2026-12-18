@@ -22,7 +22,7 @@
           {% if kind == 'found' and item.ai_suggested_category %}<span class="badge text-bg-light" title="AI suggestion">AI: {{ CATEGORY_LABELS.get(item.ai_suggested_category) }}{% if item.ai_confidence %} {{ (item.ai_confidence * 100)|round|int }}%{% endif %}</span>{% endif %}</dd>
         <dt class="col-5">Colour</dt><dd class="col-7">{{ (item.colour or '—')|title }}</dd>
         {% if item.brand %}<dt class="col-5">Brand</dt><dd class="col-7">{{ item.brand }}</dd>{% endif %}
-        <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }}{% if item.location_detail %}<br><span class="text-muted">{{ item.location_detail }}</span>{% endif %}</dd>
+        <dt class="col-5">Location</dt><dd class="col-7">{{ item.location_name }}{% if item.location and item.location_detail %}<br><span class="text-muted">{{ item.location_detail }}</span>{% endif %}</dd>
         <dt class="col-5">{{ 'Lost' if kind == 'lost' else 'Found' }} at</dt><dd class="col-7">{{ item.event_time|dt }}</dd>
         {% if kind == 'lost' and item.identifying_marks %}<dt class="col-5">Private details</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.identifying_marks }}</dd>{% endif %}
         {% if item.ocr_text %}<dt class="col-5">Text on photo</dt><dd class="col-7"><i class="bi bi-lock me-1"></i>{{ item.ocr_text }}<div class="text-muted">Read by AI. Private: only you and admins see it.</div></dd>{% endif %}

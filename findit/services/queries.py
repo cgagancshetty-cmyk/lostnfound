@@ -4,11 +4,12 @@ from sqlalchemy import or_
 from ..models import CampusLocation, FoundItem, LostItem, Match, MatchStatus
 
 
-def location_choices(placeholder=True):
-    """(id, label) pairs for location drop-downs (active locations only)."""
+def location_choices(placeholder=True, placeholder_label="— Select location —"):
+    """(id, label) pairs for location drop-downs (active locations only).
+    The placeholder has id 0 (no location)."""
     locs = CampusLocation.query.filter_by(is_active=True).order_by(CampusLocation.zone, CampusLocation.name).all()
     choices = [(loc.id, f"{loc.name} ({loc.zone})") for loc in locs]
-    return ([(0, "— Select location —")] if placeholder else []) + choices
+    return ([(0, placeholder_label)] if placeholder else []) + choices
 
 
 def user_matches_query(user, statuses=MatchStatus.ACTIVE, min_level=("high", "possible")):

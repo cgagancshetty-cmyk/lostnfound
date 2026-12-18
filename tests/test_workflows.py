@@ -39,6 +39,28 @@ def test_matching_without_photos_still_works(client):
     assert match.image_score is None and match.level == "high"   # weights redistributed
 
 
+def test_lost_report_without_location_still_matches(client):
+    """The owner may not know where on campus it was lost: location is optional
+    and simply left out of the score (weights re-normalised)."""
+    make_user("owner@college.edu", name="Olivia Owner")
+    make_user("finder@college.edu", name="Fred Finder")
+    login(client, "owner@college.edu")
+    page = client.get("/lost/new").data.decode()
+    assert "Not sure – somewhere on campus" in page
+    r = client.post("/lost/new", data=lost_form(location_id="0"), content_type="multipart/form-data",
+                    follow_redirects=True)
+    lost = LostItem.query.one()
+    assert lost.location_id is None and lost.location_name == "Somewhere on campus (not sure where)"
+    assert "missing on campus" in CommunityAlert.query.one().title
+    assert b"Somewhere on campus" in client.get(f"/lost/{lost.id}").data
+    logout(client)
+    login(client, "finder@college.edu")
+    client.post("/found/new", data=found_form(), content_type="multipart/form-data")
+    match = Match.query.one()
+    assert match.location_score is None and match.level == "high"
+    assert "Location left out: the owner is not sure where it was lost." in [x["text"] for x in match.reasons]
+
+
 def test_high_match_notifies_owner_and_finder_once(client):
     _lost_then_found(client)
     owner = User.query.filter_by(email="owner@college.edu").one()
