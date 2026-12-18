@@ -80,7 +80,8 @@ def _add_attributes(result, img, vector, encoder):
     """Material, type, lid, strap... (CLIP) and shape (outline) of the item."""
     category = result["category"]
     found = attributes.detect(vector, category, encoder.encode_texts) if vector is not None else []
-    colour = attributes.clip_colour(vector, category, encoder.encode_texts) if vector is not None else None
+    colour = (attributes.clip_colour(vector, category, encoder.encode_texts, pixel_colour=result.get("colour"))
+              if vector is not None else None)
     if colour:
         result["colour"] = colour       # CLIP is better than counting pixels when it is sure
     shape = attributes.outline_shape(img, category)
