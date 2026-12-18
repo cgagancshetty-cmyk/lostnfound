@@ -222,6 +222,18 @@ def test_clear_reports_starts_demo_from_zero(app):
     assert User.query.count() == users_before and CampusLocation.query.count()
     assert not any(os.path.exists(os.path.join(app.config["UPLOAD_FOLDER"], p)) for p in photos)
 
+    # The demo starts again at number 1: the first new lost and found reports are #1, their match is #1.
+    from tests.conftest import found_form, login, logout, lost_form
+    from findit.demo_data import DEMO_PASSWORD
+    client = app.test_client()
+    login(client, "aarav@college.edu", DEMO_PASSWORD)
+    client.post("/lost/new", data=lost_form())
+    logout(client)
+    login(client, "rahul@college.edu", DEMO_PASSWORD)
+    client.post("/found/new", data=found_form())
+    assert [i.id for i in LostItem.query.all()] == [1] and [i.id for i in FoundItem.query.all()] == [1]
+    assert Match.query.first().id == 1
+
     runner.invoke(args=["clear-reports", "--yes", "--students"])
     assert User.query.filter_by(role="student").count() == 0
     assert User.query.filter_by(role="admin").count() >= 1
