@@ -2,6 +2,7 @@
 
     flask init-db          create tables and default campus locations
     flask reset-db         DELETE everything and start again
+    flask clear-reports    remove all reports so a demo starts from zero (keeps accounts)
     flask create-admin     create an administrator account
     flask seed-demo        add demo students and reports (with photos)
     flask download-models  download/cache the AI models in advance
@@ -31,6 +32,17 @@ def register_cli(app):
         db.drop_all()
         ensure_database()
         click.echo("Database reset.")
+
+    @app.cli.command("clear-reports")
+    @click.option("--students", is_flag=True, help="Also remove all student accounts (admins are kept).")
+    @click.confirmation_option(prompt="This deletes ALL lost and found reports, matches, alerts and photos. Continue?")
+    def clear_reports_cmd(students):
+        """Start a demo from zero: remove every report, keep the accounts."""
+        from .services.reset import clear_reports
+        removed = clear_reports(remove_students=students)
+        for label, count in removed.items():
+            click.echo(f"  {label}: {count} removed")
+        click.echo("Done. Every report count is now zero; admin accounts and campus locations are kept.")
 
     @app.cli.command("create-admin")
     @click.option("--email", prompt="Admin e-mail")

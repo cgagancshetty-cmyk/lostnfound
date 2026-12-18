@@ -361,6 +361,11 @@ Open **http://127.0.0.1:5000**. `seed-demo` is optional: it creates demo account
 
 Other commands: `flask rematch` (re-run matching for all open reports), `flask reset-db` (delete everything).
 
+**Starting a demo from zero.** `flask clear-reports` removes every lost and found report, match, alert,
+notification and uploaded photo, so the dashboards show 0. Accounts, campus locations and settings are kept, so
+you can still log in. Add `--students` to remove the student accounts as well (admins are kept). On Windows,
+in PowerShell inside the FindIT folder, with FindIT stopped: `.\venv\Scripts\flask clear-reports`
+
 ### Sharing FindIT on the internet (Cloudflare quick tunnel)
 
 FindIT keeps running on your laptop (full AI, data stays in `instance/`); a free Cloudflare tunnel gives a temporary

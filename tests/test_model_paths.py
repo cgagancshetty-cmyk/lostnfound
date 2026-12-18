@@ -199,3 +199,29 @@ def test_secret_key_generated_and_reused(tmp_path, monkeypatch):
     assert config._secret_key() == first                      # same key after a restart
     monkeypatch.setenv("SECRET_KEY", "from-env")
     assert config._secret_key() == "from-env"
+
+
+def test_clear_reports_starts_demo_from_zero(app):
+    """`flask clear-reports` empties every report count but keeps the accounts."""
+    import os
+    from findit.models import (CommunityAlert, FoundItem, LostItem, Match, Notification,
+                               CampusLocation, User)
+    seed_demo(verbose=False)
+    photos = [f.image_filename for f in FoundItem.query.all() if f.image_filename]
+    assert LostItem.query.count() and FoundItem.query.count() and Match.query.count() and photos
+    users_before = User.query.count()
+
+    runner = app.test_cli_runner()
+    refused = runner.invoke(args=["clear-reports"], input="n\n")
+    assert refused.exit_code != 0 and LostItem.query.count()          # asks before deleting
+
+    result = runner.invoke(args=["clear-reports", "--yes"])
+    assert result.exit_code == 0, result.output
+    for model in (LostItem, FoundItem, Match, CommunityAlert, Notification):
+        assert model.query.count() == 0
+    assert User.query.count() == users_before and CampusLocation.query.count()
+    assert not any(os.path.exists(os.path.join(app.config["UPLOAD_FOLDER"], p)) for p in photos)
+
+    runner.invoke(args=["clear-reports", "--yes", "--students"])
+    assert User.query.filter_by(role="student").count() == 0
+    assert User.query.filter_by(role="admin").count() >= 1
