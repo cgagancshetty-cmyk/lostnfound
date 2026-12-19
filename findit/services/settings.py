@@ -51,7 +51,12 @@ def save_settings(new_values):
 
 def match_config(settings=None):
     s = settings or get_settings()
+    ids = current_app.config.get("ID_CARD_SCORES", {})
     return MatchConfig(
+        id_usn_score=float(ids.get("usn", 100)),
+        id_name_score=float(ids.get("name", 85)),
+        id_address_score=float(ids.get("address", 55)),
+        id_conflict_cap=float(ids.get("conflict_cap", 30)),
         weights=s["weights"],
         high_threshold=float(s["high_threshold"]),
         possible_threshold=float(s["possible_threshold"]),
