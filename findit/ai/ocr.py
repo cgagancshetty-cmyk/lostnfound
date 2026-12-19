@@ -53,6 +53,10 @@ GENERIC_WORDS = {
     "principal", "director", "dean", "registrar", "authority", "holder", "father", "mother", "guardian",
     "government", "india", "indian", "national", "state", "city", "road", "street", "nagar", "district",
     "library", "hostel", "member", "membership", "number", "code", "the", "and", "for", "with", "from",
+    # cities (printed in the college address on every card)
+    "bangalore", "bengaluru", "mysore", "mysuru", "mangalore", "mangaluru", "hubli", "dharwad",
+    "belgaum", "belagavi", "tumkur", "tumakuru", "davangere", "shimoga", "shivamogga", "udupi",
+    "manipal", "mumbai", "delhi", "chennai", "hyderabad", "pune", "kolkata", "karnataka",
     "this", "that", "property", "please", "return", "found", "lost", "made", "china", "www", "com",
     # departments and degrees (shared by hundreds of students)
     "cse", "ece", "eee", "mech", "mechanical", "civil", "ise", "aiml", "aids", "csbs", "chem", "biotech",
@@ -121,7 +125,16 @@ def text_on_item_similarity(found_text, owner_side_text, is_id_card=False):
         return 1.0 if matched else None
     if matched == 0:
         return 0.0 if len(found_words) >= 2 else None
+    # A roll number / USN (letters and digits, 6+ characters) belongs to one
+    # student only, so finding it on the card is a full match by itself.
+    if any(is_code(f) and any(same_token(f, o) for o in owner_words) for f in found_words):
+        return 1.0
     return round(min(1.0, matched / min(FULL_MATCH_WORDS, len(found_words))), 4)
+
+
+def is_code(word):
+    """A roll number or USN such as 1BI24CS037: 6+ characters, letters and digits."""
+    return len(word) >= 6 and any(c.isdigit() for c in word) and any(c.isalpha() for c in word)
 
 
 def looks_like_id_card(text):
