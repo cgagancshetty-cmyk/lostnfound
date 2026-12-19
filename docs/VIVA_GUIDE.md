@@ -55,11 +55,13 @@ as 5.
 How the "Text on item" score is made (`findit/ai/ocr.py`):
 1. Split into words and throw away words printed on *every* card ("student", "identity", "college"), colours and
    department names. Left: `priya`, `nair`, `23c5112`, plus the college name.
-2. Compare with the owner. For an ID card, that means only their account name, student ID and private details, not
-   "CSE 2nd year" in the description, which hundreds of students share.
+2. Compare with the owner. For an ID card, that means their account name, student ID, private details, and from the
+   description only long words (5+ letters, e.g. a name) or roll numbers. "CSE 2nd year", "BIT" or "Bangalore" are on
+   hundreds of cards, so they never count.
 3. Words with digits (roll numbers) must match exactly after fixing look-alikes (S→5, O→0, I/L→1), so `23C5112` =
    `23CS112` but `23CS118` ≠ `23CS112`. Names may differ by one letter (`RAHUI` ≈ `RAHUL`).
-4. ID card: score = matching words ÷ 3, with name + surname + roll number counting as full. A readable card where
+4. ID card: a matching roll number/USN alone is a full match (it belongs to one student). Otherwise score =
+   matching words ÷ 3, with name + surname + roll number counting as full. A readable card where
    nothing matches scores **0**. Other items: any matching word (a brand, a name written inside) scores **1**;
    nothing matching is *left out*, because an unmentioned brand isn't evidence against.
 

@@ -173,15 +173,18 @@ Nearby reported locations (Canteen and Juice Corner, both in the Student Life ar
 
 **Text on item (OCR):** EasyOCR reads the text on the found item's photo, e.g. *"STUDENT IDENTITY CARD Name: PRIYA
 NAIR Roll No: 23CS112"*. Words printed on every card (college, student, identity…), colours and department names are
-ignored. The rest is compared with the owner's details. For ID cards these are the owner's account name, student ID and
-private details. For other items they are the whole lost report. Small OCR mistakes are tolerated (`RAHUI` = `RAHUL`,
+ignored, and so are city names. The rest is compared with the owner's details. For ID cards these are the owner's
+account name, student ID, private details, and the long words (5+ letters) and roll numbers in the lost description,
+so a name typed there counts but a college short form like "BIT" does not. For other items they are the whole lost
+report. Small OCR mistakes are tolerated (`RAHUI` = `RAHUL`,
 `23C5112` = `23CS112`), but a classmate's roll number one digit away is not.
 
 | Situation | Score |
 |-----------|------:|
 | Ordinary item, a word matches (brand, a name written inside) | 1 |
 | Ordinary item, nothing matches | left out: an unmentioned brand is not evidence against |
-| ID card | share of matching words, 3 (name, surname, roll no.) = 1 |
+| ID card, roll number / USN matches | 1 (a USN belongs to one student) |
+| ID card, otherwise | share of matching words, 3 (name, surname, roll no.) = 1 |
 | ID card with a readable name/number, nothing matches | 0 |
 
 The extracted text is **private**: only the student who uploaded the photo and admins see it, and the reasons only

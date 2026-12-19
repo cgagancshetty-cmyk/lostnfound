@@ -74,6 +74,25 @@ def test_text_on_item_similarity_rules():
     assert ocr.text_on_item_similarity("STUDENT IDENTITY CARD", owner, is_id_card=True) is None
 
 
+def test_matching_usn_is_full_match_and_city_names_never_count():
+    card = "BANGALORE INSTITUTE OF TECHNOLOGY Name: CHANDRADITYA A P USN: 1BI24CS037"
+    assert ocr.text_on_item_similarity(card, "Aarav Sharma 1BI24CS037", is_id_card=True) == 1.0
+    assert ocr.text_on_item_similarity(card, "Priya Nair Bangalore", is_id_card=True) == 0.0
+    assert ocr.is_code("1bi24cs037") and not ocr.is_code("bit") and not ocr.is_code("2024")
+
+
+def test_id_card_name_in_lost_description_counts_but_college_short_form_does_not():
+    card = "BIT Name: CHANDRADITYA A P USN: 1BI24CS037"
+    found = ItemFeatures(report_id=1, kind="found", text="ID card", category="id_card", ocr_text=card)
+    named = ItemFeatures(report_id=1, kind="lost", text="ID card, name is chandraditya",
+                         category="id_card", private_text="Aarav Sharma")
+    college_only = ItemFeatures(report_id=2, kind="lost", text="Lost my BIT ID card",
+                                category="id_card", private_text="Priya Nair")
+    engine = _engine()
+    assert engine.score_pair(named, found).components["ocr"] == 0.3333
+    assert engine.score_pair(college_only, found).components["ocr"] == 0.0
+
+
 def _engine():
     return MatchingEngine(MatchConfig(), text_encoder=text_processing.TextEncoder(enabled=False),
                           image_encoder=image_processing.ImageEncoder(enabled=False))

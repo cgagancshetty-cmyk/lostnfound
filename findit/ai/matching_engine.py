@@ -199,9 +199,14 @@ def text_on_item_score(lost: ItemFeatures, found: ItemFeatures):
         return None
     is_id_card = "id_card" in (lost.category, found.category)
     if is_id_card:
-        # An ID card identifies a person: compare only with the owner's name,
-        # student ID and private details (not "CSE 2nd year" in a description).
-        owner_side = lost.private_text or ""
+        # An ID card identifies a person: compare with the owner's name,
+        # student ID, private details and the lost report itself (students
+        # often type the name on the card in the description). Words printed
+        # on every card ("CSE", "student", ...) never count as a match, and
+        # from the description only long words or codes count, so a college
+        # short form like "BIT" (on every card of that college) does not.
+        described = [w for w in ocr.tokens(lost.text) if len(w) >= 5 or ocr.is_code(w)]
+        owner_side = " ".join([lost.private_text or ""] + described)
     else:
         owner_side = " ".join((lost.text or "", lost.ocr_text or "", lost.private_text or ""))
     return ocr.text_on_item_similarity(found.ocr_text, owner_side, is_id_card)
