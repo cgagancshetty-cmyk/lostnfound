@@ -115,7 +115,8 @@ def test_engine_ranks_the_right_owner_first_and_hides_the_words():
     assert right.components["ocr"] == 1.0 and wrong.components["ocr"] == 0.0
     assert right.score > wrong.score + 15
     reasons = " ".join(r["text"] for r in right.reasons + wrong.reasons).lower()
-    assert "matches the owner's details" in reasons and "does not match" in reasons
+    assert "matches the owner's usn" in reasons and "someone else's card" in reasons
+    assert right.score == 100 and wrong.score <= 30
     assert "rahul" not in reasons and "23c" not in reasons            # OCR-6: words never shown
 
 
@@ -243,3 +244,40 @@ def test_real_easyocr_reads_an_id_card(tmp_path):
     img.save(path)
     text = reader.read(path)
     assert ocr.text_on_item_similarity(text, "Rahul Sharma 23CS045", is_id_card=True) == 1.0
+
+
+# --- ID card rule: USN 100 %, name 85 %, college/city only 55 %, other USN low --
+CARD = "BANGALORE INSTITUTE OF TECHNOLOGY BIT Name: CHANDRADITYA A P USN: 1BI24CS037"
+
+
+def _id_lost(text, private):
+    return ItemFeatures(report_id=1, kind="lost", text=text, category="id_card", private_text=private)
+
+
+def test_id_card_evidence_levels():
+    assert ocr.id_card_evidence(CARD, "Aarav Sharma 1BI24CS037", "ID card") == "usn"
+    assert ocr.id_card_evidence(CARD, "Aarav Sharma", "id card, USN 1B124C5037") == "usn"   # OCR look-alikes
+    assert ocr.id_card_evidence(CARD, "Priya Nair 1BI24CS112", "ID card chandraditya") == "conflict"
+    assert ocr.id_card_evidence(CARD, "Chandraditya A P", "my ID card") == "name"
+    assert ocr.id_card_evidence(CARD, "Aarav Sharma", "name is mentioned a s chandraditya") == "name"
+    assert ocr.id_card_evidence(CARD, "Priya Nair", "Lost my BIT ID card") == "address"
+    assert ocr.id_card_evidence(CARD, "Priya Nair", "Lost my ID card in Bangalore") == "address"
+    assert ocr.id_card_evidence(CARD, "Priya Nair", "Lost my ID card") is None
+    assert ocr.id_card_evidence("STUDENT IDENTITY CARD", "Priya Nair", "ID card") is None
+
+
+def test_id_card_scores_follow_the_rule():
+    found = ItemFeatures(report_id=1, kind="found", text="ID card", category="id_card", ocr_text=CARD)
+    engine = _engine()
+    usn = engine.score_pair(_id_lost("ID card", "Aarav Sharma 1BI24CS037"), found)
+    assert usn.score == 100 and usn.level == "high" and usn.id_evidence == "usn"
+    assert "USN" in usn.reasons[0]["text"] and "1BI24CS037" not in usn.reasons[0]["text"]
+    assert engine.score_pair(_id_lost("ID card", "Chandraditya A P"), found).score >= 85
+    assert engine.score_pair(_id_lost("Lost my BIT ID card", "Priya Nair"), found).score == 55
+    other = engine.score_pair(_id_lost("ID card", "Priya Nair 1BI24CS112"), found)
+    assert other.score <= 30 and other.level == "low" and other.reasons[0]["positive"] is False
+    # Non-ID items are untouched by the rule.
+    bottle = ItemFeatures(report_id=2, kind="found", text="bottle", category="water_bottle", ocr_text=CARD)
+    lost_bottle = ItemFeatures(report_id=2, kind="lost", text="bottle", category="water_bottle",
+                               private_text="Aarav Sharma 1BI24CS037")
+    assert engine.score_pair(lost_bottle, bottle).id_evidence is None

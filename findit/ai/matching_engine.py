@@ -103,6 +103,11 @@ class MatchConfig:
     possible_threshold: float = 60
     time_window_days: float = 30
     time_grace_hours: float = 24     # tolerate inaccurate times ("found" slightly before "lost")
+    # ID cards: what the text on the card proves overrides the weighted score.
+    id_usn_score: float = 100        # USN matches: it belongs to one student only
+    id_name_score: float = 85        # name matches (at least this score)
+    id_address_score: float = 55     # only the college / city matches
+    id_conflict_cap: float = 30      # a different USN: someone else's card (at most this score)
 
     def normalised_weights(self):
         clean = {k: max(0.0, float(self.weights.get(k, 0))) for k in COMPONENTS}
@@ -120,6 +125,7 @@ class MatchResult:
     used_weights: Dict[str, float]                # re-normalised weights actually applied
     reasons: List[dict]
     engine_info: str = ""
+    id_evidence: Optional[str] = None             # ID cards: usn | name | address | conflict
 
 
 # ---------------------------------------------------------------------------
@@ -280,11 +286,30 @@ class MatchingEngine:
             "ocr": text_on_item_score(lost, found),
         }
         score, used = self.combine(components)
+        evidence = None
+        if "id_card" in (lost.category, found.category) and found.ocr_text:
+            evidence = ocr.id_card_evidence(found.ocr_text, lost.private_text, lost.text)
+            score = self.apply_id_card_rule(score, evidence)
         return MatchResult(
             lost_id=lost.report_id, found_id=found.report_id, score=score, level=self.level_for(score),
             components=components, used_weights=used,
-            reasons=explain(components, lost, found), engine_info=self.engine_info(),
+            reasons=explain(components, lost, found, evidence), engine_info=self.engine_info(),
+            id_evidence=evidence,
         )
+
+    def apply_id_card_rule(self, score, evidence):
+        """An ID card names its owner, so what its text proves beats the
+        weighted average of description, colour, time and so on."""
+        c = self.config
+        if evidence == "usn":
+            return float(c.id_usn_score)
+        if evidence == "name":
+            return max(score, float(c.id_name_score))
+        if evidence == "address":
+            return float(c.id_address_score)
+        if evidence == "conflict":
+            return min(score, float(c.id_conflict_cap))
+        return score
 
     def match(self, query: ItemFeatures, candidates: List[ItemFeatures]) -> List[MatchResult]:
         """Score a new report against all candidate reports of the opposite
@@ -325,10 +350,25 @@ class MatchingEngine:
 # ---------------------------------------------------------------------------
 # Explanations
 # ---------------------------------------------------------------------------
-def explain(components, lost: ItemFeatures, found: ItemFeatures):
+ID_CARD_REASONS = {
+    "usn": ("The USN on the ID card matches the owner's USN. A USN belongs to one student only, "
+            "so this counts as a 100% match.", True),
+    "name": ("The name on the ID card matches the owner's name.", True),
+    "address": ("Only the college or city on the ID card matches; the name and USN do not.", None),
+    "conflict": ("The USN on the ID card is different from the owner's USN, so it is someone else's card.",
+                 False),
+}
+
+
+def explain(components, lost: ItemFeatures, found: ItemFeatures, id_evidence=None):
     """Human-readable reasons for a score. Each reason is a dict with the
-    component, its score, a sentence and whether it supports the match."""
+    component, its score, a sentence and whether it supports the match.
+    The words read from a card are never quoted: they are a name or USN."""
     reasons = []
+    if id_evidence in ID_CARD_REASONS:
+        text, positive = ID_CARD_REASONS[id_evidence]
+        reasons.append({"component": "ocr", "score": components.get("ocr"), "text": text,
+                        "positive": positive})
 
     def add(component, text, positive):
         value = components.get(component)
@@ -388,7 +428,7 @@ def explain(components, lost: ItemFeatures, found: ItemFeatures):
         add("location", "Location left out: the owner is not sure where it was lost.", None)
 
     o = components.get("ocr")
-    if o is not None:
+    if o is not None and id_evidence not in ID_CARD_REASONS:
         # Never mention the words themselves: they may be a name or roll number.
         if o >= 0.66:
             add("ocr", "Text written on the found item matches the owner's details.", True)

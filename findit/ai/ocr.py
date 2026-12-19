@@ -53,10 +53,6 @@ GENERIC_WORDS = {
     "principal", "director", "dean", "registrar", "authority", "holder", "father", "mother", "guardian",
     "government", "india", "indian", "national", "state", "city", "road", "street", "nagar", "district",
     "library", "hostel", "member", "membership", "number", "code", "the", "and", "for", "with", "from",
-    # cities (printed in the college address on every card)
-    "bangalore", "bengaluru", "mysore", "mysuru", "mangalore", "mangaluru", "hubli", "dharwad",
-    "belgaum", "belagavi", "tumkur", "tumakuru", "davangere", "shimoga", "shivamogga", "udupi",
-    "manipal", "mumbai", "delhi", "chennai", "hyderabad", "pune", "kolkata", "karnataka",
     "this", "that", "property", "please", "return", "found", "lost", "made", "china", "www", "com",
     # departments and degrees (shared by hundreds of students)
     "cse", "ece", "eee", "mech", "mechanical", "civil", "ise", "aiml", "aids", "csbs", "chem", "biotech",
@@ -70,6 +66,14 @@ GENERIC_WORDS = {
     "calculator", "scientific", "watch", "phone", "earphones", "earbuds", "headphones", "wireless",
     "bluetooth", "charging", "case", "umbrella", "spectacles", "glasses", "pen", "pencil",
 }
+# Cities printed in the college address on every card of a college: they say
+# where a card is from, never whose it is.
+CITY_WORDS = {
+    "bangalore", "bengaluru", "mysore", "mysuru", "mangalore", "mangaluru", "hubli", "dharwad",
+    "belgaum", "belagavi", "tumkur", "tumakuru", "davangere", "shimoga", "shivamogga", "udupi",
+    "manipal", "mumbai", "delhi", "chennai", "hyderabad", "pune", "kolkata", "karnataka",
+}
+GENERIC_WORDS |= CITY_WORDS
 ID_CARD_WORDS = {"identity", "student", "card", "roll", "reg", "registration", "usn", "enrolment",
                  "enrollment", "college", "university", "institute", "valid"}
 
@@ -135,6 +139,48 @@ def text_on_item_similarity(found_text, owner_side_text, is_id_card=False):
 def is_code(word):
     """A roll number or USN such as 1BI24CS037: 6+ characters, letters and digits."""
     return len(word) >= 6 and any(c.isdigit() for c in word) and any(c.isalpha() for c in word)
+
+
+def _any_same(words_a, words_b):
+    return any(same_token(a, b) for a in words_a for b in words_b)
+
+
+def id_card_evidence(found_text, owner_details, lost_report_text):
+    """What the text on a found ID card says about a lost report's owner.
+
+    owner_details    the owner's account name, student ID and private details
+    lost_report_text everything written in the lost report
+
+    Returns, strongest first:
+      "usn"      a USN / roll number on the card matches the owner's
+      "conflict" the card has a USN, the owner gave one, and they differ:
+                 it is someone else's card (checked before the name, so two
+                 students with the same name are not confused)
+      "name"     the name on the card matches the owner's name
+      "address"  only the college short form or city matches (e.g. "BIT")
+      None       nothing useful read, or nothing matches
+    """
+    card = tokens(found_text)
+    owner_all = tokens(owner_details) | tokens(lost_report_text)
+    card_codes = {w for w in card if is_code(w)}
+    owner_codes = {w for w in owner_all if is_code(w)}
+    if _any_same(card_codes, owner_codes):
+        return "usn"
+    if card_codes and owner_codes:
+        return "conflict"
+    # Name: any word of the owner's account name / private details, or a long
+    # word (5+ letters) from the lost report such as "name is chandraditya".
+    owner_names = {w for w in distinctive(tokens(owner_details)) if not is_code(w)}
+    owner_names |= {w for w in distinctive(tokens(lost_report_text)) if len(w) >= 5 and not is_code(w)}
+    card_names = {w for w in distinctive(card) if not is_code(w)}
+    if _any_same(card_names, owner_names):
+        return "name"
+    # Address: a city, or a short college name such as "BIT" or "RVCE".
+    card_places = {w for w in card if w in CITY_WORDS
+                   or (w.isalpha() and len(w) <= 4 and w not in GENERIC_WORDS)}
+    if _any_same(card_places, tokens(lost_report_text)):
+        return "address"
+    return None
 
 
 def looks_like_id_card(text):

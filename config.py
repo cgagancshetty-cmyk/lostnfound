@@ -89,6 +89,8 @@ class Config:
     MATCH_STORE_THRESHOLD = 40      # pairs scoring below this are not stored at all
     DUPLICATE_THRESHOLD = 88        # same-type reports above this are flagged as duplicates
     TIME_WINDOW_DAYS = 30           # found more than this many days after loss -> time score 0
+    # ID cards: the text read from the card decides the score (see README, section 7)
+    ID_CARD_SCORES = {"usn": 100, "name": 85, "address": 55, "conflict_cap": 30}
 
     WTF_CSRF_TIME_LIMIT = None      # tokens valid for the whole session
 

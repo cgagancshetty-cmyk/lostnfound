@@ -191,8 +191,22 @@ The extracted text is **private**: only the student who uploaded the photo and a
 say "matches"/"does not match". (The photo itself is still shown to a possible owner, like every found-item photo,
 but a card with someone else's name now scores low, and students are never shown low matches.) There is no face
 recognition.
-Measured on photos of two ID cards found in the Seminar Hall: Priya's own card scored **90.7 % (high)**, another
-student's card **57.3 % (low)**. Each photo took about 2 seconds to read on a CPU.
+
+**ID card rule.** An ID card names its owner, so for ID cards what the card's text proves decides the final score
+instead of the weighted average:
+
+| Text on the found ID card | Final score |
+|---|---:|
+| USN / roll number matches the owner's (account student ID, private details or lost description) | **100 %** |
+| A different USN than the one the owner gave: someone else's card | at most **30 %** |
+| Name matches (account name, private details, or a 5+ letter word in the lost description) | at least **85 %** |
+| Only the college short form (e.g. "BIT") or city matches | **55 %** (below "possible") |
+| Nothing readable or nothing matches | the normal weighted score |
+
+The USN is checked before the name, so two students with the same name are not confused. The four values are in
+`ID_CARD_SCORES` in `config.py`. Measured on the demo photos of two ID cards found in the Seminar Hall (real OCR):
+Priya's own card scored **100 % (high)**, another student's card with the same description and place **30 %
+(low)**. Each photo took about 2 seconds to read on a CPU.
 
 **Zero-effort reporting (lost and found):** a photo is enough. `ai/attributes.py` and the analysis in
 `reports/routes.py` work out:
@@ -438,8 +452,8 @@ category guess and colour for each photo, and whether same-object pairs score hi
 | Scientific calculator ↔ Calculator (no photo on one side) | 94 % high |
 | Best *wrong* pair (bottle ↔ earphones) | 39 % low |
 | Student ID card ↔ anything (app demo data, no card found yet) | ≤ 35 %, stays active with an alert |
-| Priya's ID card ↔ found card with her name (photo, real OCR) | 90.7 % high |
-| Priya's ID card ↔ found card with another student's name | 57.3 % low |
+| Priya's ID card ↔ found card with her name and USN (photo, real OCR) | 100 % high |
+| Priya's ID card ↔ found card with another student's name and USN | 30 % low |
 
 Text, *"Black wireless earbuds inside a small charging case"* vs *"Black Bluetooth earphones with a storage box"*:
 raw cosine 0.68 (water bottle 0.24, calculator −0.01). `tests/test_model_paths.py::test_real_models_if_available`

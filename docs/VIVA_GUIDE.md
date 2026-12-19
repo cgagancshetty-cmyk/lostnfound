@@ -65,8 +65,23 @@ How the "Text on item" score is made (`findit/ai/ocr.py`):
    nothing matches scores **0**. Other items: any matching word (a brand, a name written inside) scores **1**;
    nothing matching is *left out*, because an unmentioned brand isn't evidence against.
 
-Its weight is 35 (as important as the description) and, like the photo, it only counts when it exists. Measured
-with photos of two cards found in the Seminar Hall: Priya's card **90.7 %**, another student's card **57.3 %**.
+Its weight is 35 (as important as the description) and, like the photo, it only counts when it exists.
+
+**ID cards get one extra rule** (`apply_id_card_rule` in `findit/ai/matching_engine.py`), because a card names its
+owner. What the card's text proves decides the final score:
+- **USN matches → 100 %.** A USN belongs to exactly one student.
+- **A different USN → at most 30 %.** It is someone else's card. This is checked *before* the name, so two students
+  called "Rahul" are not confused.
+- **Name matches → at least 85 %.**
+- **Only the college short form ("BIT") or city matches → 55 %**, under the 60 % "possible" line.
+- Otherwise the normal weighted score.
+
+Measured with photos of two cards found in the Seminar Hall: Priya's card **100 %**, another student's card with the
+same description and place **30 %**.
+
+*Q: Isn't 100 % a hard-coded score?* The value is fixed, but it is only given when the evidence is there: the USN read
+from the card really matches the owner's. It is a rule ("a unique ID proves the owner"), the numbers live in
+`config.py` (`ID_CARD_SCORES`), and the claim and handover steps still check the person.
 
 The extracted words are **never shown** to the other student, only "matches"/"does not match". Honest caveat: the
 *photo* of a found card is still shown to a possible owner, like any found-item photo. OCR actually helps here,
