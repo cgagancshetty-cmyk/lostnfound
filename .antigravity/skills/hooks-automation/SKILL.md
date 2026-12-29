@@ -25,7 +25,7 @@ This skill provides a comprehensive hook system that automatically manages devel
 **Required:**
 - Claude Flow CLI installed (`npm install -g claude-flow@3.85.6`)
 - Claude Code with hooks enabled
-- `.claude/settings.json` with hook configurations
+- `.antigravity/settings.json` with hook configurations
 
 **Optional:**
 - MCP servers configured (claude-flow, ruv-swarm, flow-nexus)
@@ -42,8 +42,8 @@ npx @claude-flow/cli@3.85.6 init --hooks
 ```
 
 This creates:
-- `.claude/settings.json` with pre-configured hooks
-- Hook command documentation in `.claude/commands/hooks/`
+- `.antigravity/settings.json` with pre-configured hooks
+- Hook command documentation in `.antigravity/commands/hooks/`
 - Default hook handlers for common operations
 
 ### Basic Hook Usage
@@ -292,7 +292,7 @@ Examples:
 
 #### Basic Configuration
 
-Edit `.claude/settings.json` to configure hooks:
+Edit `.antigravity/settings.json` to configure hooks:
 
 ```json
 {
@@ -745,7 +745,7 @@ Create custom hooks for specific workflows:
 #### Custom Hook Template
 
 ```javascript
-// .claude/hooks/custom-quality-check.js
+// .antigravity/hooks/custom-quality-check.js
 
 module.exports = {
   name: 'custom-quality-check',
@@ -797,7 +797,7 @@ module.exports = {
         "hooks": [
           {
             "type": "script",
-            "script": ".claude/hooks/custom-quality-check.js"
+            "script": ".antigravity/hooks/custom-quality-check.js"
           }
         ]
       }
@@ -946,7 +946,7 @@ export CLAUDE_FLOW_DEBUG=true
 npx @claude-flow/cli@3.85.6 hooks pre-edit --file "test.js" --debug
 
 # Check hook execution logs
-cat .claude-flow/logs/hooks-$(date +%Y-%m-%d).log
+cat .antigravity-flow/logs/hooks-$(date +%Y-%m-%d).log
 
 # List the registered hooks
 npx @claude-flow/cli@3.85.6 hooks list
@@ -983,7 +983,7 @@ npx @claude-flow/cli@3.85.6 hooks list
 ### Troubleshooting
 
 #### Hooks Not Executing
-- Verify `.claude/settings.json` syntax
+- Verify `.antigravity/settings.json` syntax
 - Check hook matcher patterns
 - Enable debug mode
 - Review permission settings

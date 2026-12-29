@@ -250,9 +250,9 @@ npx @claude-flow/cli@3.85.6 doctor --fix
 **MemoryGraph** - Builds a knowledge graph from entry references. PageRank identifies influential insights. Communities group related knowledge. Graph-aware ranking blends vector + structural scores.
 
 **AgentMemoryScope** - Maps Claude Code 3-scope directories:
-- `project`: `<gitRoot>/.claude/agent-memory/<agent>/`
-- `local`: `<gitRoot>/.claude/agent-memory-local/<agent>/`
-- `user`: `~/.claude/agent-memory/<agent>/`
+- `project`: `<gitRoot>/.antigravity/agent-memory/<agent>/`
+- `local`: `<gitRoot>/.antigravity/agent-memory-local/<agent>/`
+- `user`: `~/.antigravity/agent-memory/<agent>/`
 
 High-confidence insights (>0.8) can transfer between agents.
 
@@ -386,7 +386,7 @@ npx ruflo@3.85.6 hooks worker dispatch --trigger optimize
 
 ### File Structure
 ```
-.claude-flow/
+.antigravity-flow/
 ├── config.yaml      # Runtime configuration
 ├── CAPABILITIES.md  # This file
 ├── data/            # Memory storage

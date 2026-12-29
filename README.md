@@ -514,6 +514,6 @@ example, the code path of a submission, likely questions with answers, and a fiv
 
 ## 15. Development workflow (ruflo / SPARC)
 
-The repository was initialised with `npx ruflo@latest init --minimal`: `.claude/`, `.claude-flow/`, `.mcp.json`
+The repository was initialised with `npx ruflo@latest init --minimal`: `.antigravity/`, `.antigravity-flow/`, `.mcp.json`
 and `CLAUDE.md`. New features follow the SPARC phases with quality gates; see `CLAUDE.md` and `docs/sparc/`.
 Using ruflo is optional; the app itself does not depend on it.

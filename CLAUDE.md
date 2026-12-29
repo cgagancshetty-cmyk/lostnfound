@@ -11,7 +11,7 @@ to this Python project.
 - NEVER create documentation files unless explicitly requested (SPARC phase docs in `docs/sparc/` are part of the workflow)
 - ALWAYS read a file before editing it
 - NEVER commit secrets, credentials, `.env`, `instance/*.db` or uploaded photos
-- NEVER add a `Co-Authored-By` trailer to user commits unless this project's `.claude/settings.json` has `attribution.commit` set (#2078)
+- NEVER add a `Co-Authored-By` trailer to user commits unless this project's `.antigravity/settings.json` has `attribution.commit` set (#2078)
 - Keep files under 500 lines; validate input at system boundaries (forms, uploads, URL parameters)
 
 ## Project rules (override generic Ruflo defaults)

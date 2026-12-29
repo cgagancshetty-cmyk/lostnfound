@@ -28,7 +28,7 @@ The CLI holds the session state; Claude Code reads it. There is no REPL to type 
 3. When `switchDue` is `true`, run `ruflo pair switch`, announce the swap, and continue in the new role.
 4. Change mode mid-session with `ruflo pair mode <mode>`. The human can run the same commands from their shell.
 
-State lives in `.claude-flow/sessions/pair/current.json`. `ruflo pair end` archives it to `history.jsonl` next to it.
+State lives in `.antigravity-flow/sessions/pair/current.json`. `ruflo pair end` archives it to `history.jsonl` next to it.
 
 ## Prerequisites
 
@@ -438,7 +438,7 @@ ruflo pair start --mode review --json
 
 `status`, `switch`, `mode`, `end` and `history` accept `--json` too. `ruflo pair mode <mode>` changes the mode of the running session.
 
-The active session is stored in `.claude-flow/sessions/pair/current.json`; `ruflo pair end` appends it to `history.jsonl` in the same directory. Only one session can be active per project.
+The active session is stored in `.antigravity-flow/sessions/pair/current.json`; `ruflo pair end` appends it to `history.jsonl` in the same directory. Only one session can be active per project.
 
 ### Real-World Examples
 

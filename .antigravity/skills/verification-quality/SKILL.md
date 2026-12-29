@@ -132,7 +132,7 @@ npx ruflo@3.85.6 truth --format html --export report.html
 npx ruflo@3.85.6 truth --watch
 
 # Export metrics automatically
-npx ruflo@3.85.6 truth --export .claude-flow/metrics/truth-$(date +%Y%m%d).json
+npx ruflo@3.85.6 truth --export .antigravity-flow/metrics/truth-$(date +%Y%m%d).json
 ```
 
 #### Truth Score Dashboard
@@ -398,7 +398,7 @@ npx ruflo@3.85.6 verify dashboard --refresh 5s
 
 #### Default Configuration
 
-Set verification preferences in `.claude-flow/config.json`:
+Set verification preferences in `.antigravity-flow/config.json`:
 
 ```json
 {
@@ -426,7 +426,7 @@ Set verification preferences in `.claude-flow/config.json`:
     "criticalThreshold": 0.75,
     "autoExport": {
       "enabled": true,
-      "path": ".claude-flow/metrics/truth-daily.json"
+      "path": ".antigravity-flow/metrics/truth-daily.json"
     }
   }
 }

@@ -33,7 +33,7 @@ memory:
 
 neural:
   enabled: false
-  modelPath: .claude-flow/neural
+  modelPath: .antigravity-flow/neural
 
 hooks:
   enabled: true

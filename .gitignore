@@ -11,11 +11,11 @@ model_cache/
 *.log
 
 # Ruflo runtime files (from `npx ruflo init`)
-.claude-flow/data/
-.claude-flow/logs/
-.claude-flow/sessions/
-.claude-flow/mods/
-.claude/settings.local.json
-.claude/settings.json.bak-*
+.antigravity-flow/data/
+.antigravity-flow/logs/
+.antigravity-flow/sessions/
+.antigravity-flow/mods/
+.antigravity/settings.local.json
+.antigravity/settings.json.bak-*
 instance/secret_key
 .coverage
